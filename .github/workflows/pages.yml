@@ -23,13 +23,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: The live view's core, as WebAssembly, from the source
+      - name: The core as WebAssembly, from the source (the live view's, and the Make page's with its writers)
         run: |
           rustup target add wasm32-unknown-unknown
           cargo build --release --locked --target wasm32-unknown-unknown --manifest-path core/Cargo.toml \
             --target-dir core/target/view
           cp core/target/view/wasm32-unknown-unknown/release/udeep_core.wasm docs/view/udeep_core.wasm
           ls -l docs/view/udeep_core.wasm
+          cargo build --release --locked --target wasm32-unknown-unknown --manifest-path core/Cargo.toml \n            --features jpeg,png --target-dir core/target/make
+          cp core/target/make/wasm32-unknown-unknown/release/udeep_core.wasm docs/make/udeep_core.wasm
+          ls -l docs/make/udeep_core.wasm
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

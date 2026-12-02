@@ -36,16 +36,20 @@ def copies() -> dict[Path, Path]:
 
 
 WASM = VIEW / "udeep_core.wasm"
+MAKE_WASM = ROOT / "docs" / "make" / "udeep_core.wasm"   # the Make page's: with the JPEG and PNG writers
 
 
-def build_wasm() -> Path | None:
-    """The core as WebAssembly for the page: without the image codecs, which the page does not use, so it is small.
-    Built into core/target/view, apart from the full build the tests make. None where it cannot be built here."""
+def build_wasm(writers: bool = False) -> Path | None:
+    """The core as WebAssembly for a page. The live view's is without the image codecs, which it does not use, so it
+    is small; the Make page's (`writers`) has the JPEG and PNG writers, which are what it is for. Each is built in
+    a folder of its own under core/target, apart from the full build the tests make. None where it cannot be
+    built here."""
+    folder = ROOT / "core" / "target" / ("make" if writers else "view")
     command = ["cargo", "build", "--release", "--target", "wasm32-unknown-unknown", "--manifest-path",
-               str(ROOT / "core" / "Cargo.toml"), "--target-dir", str(ROOT / "core" / "target" / "view")]
+               str(ROOT / "core" / "Cargo.toml"), "--target-dir", str(folder), *(["--features", "jpeg,png"] if writers else [])]
     if shutil.which("cargo") is None or subprocess.run(command, check=False).returncode != 0:
         return None
-    return ROOT / "core" / "target" / "view" / "wasm32-unknown-unknown" / "release" / "udeep_core.wasm"
+    return folder / "wasm32-unknown-unknown" / "release" / "udeep_core.wasm"
 
 
 def main() -> None:
@@ -53,12 +57,13 @@ def main() -> None:
         copy.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, copy)
         print(copy.relative_to(ROOT).as_posix(), copy.stat().st_size, "bytes")
-    built = build_wasm()
-    if built is None:
-        print("udeep_core.wasm not built (cargo, or its wasm32-unknown-unknown target, is missing): the page uses the port")
-    else:
-        shutil.copyfile(built, WASM)
-        print(WASM.relative_to(ROOT).as_posix(), WASM.stat().st_size, "bytes, built")
+    for writers, place in ((False, WASM), (True, MAKE_WASM)):
+        built = build_wasm(writers)
+        if built is None:
+            print(f"{place.relative_to(ROOT).as_posix()} not built (cargo, or its wasm32-unknown-unknown target, is missing)")
+        else:
+            shutil.copyfile(built, place)
+            print(place.relative_to(ROOT).as_posix(), place.stat().st_size, "bytes, built")
 
 
 if __name__ == "__main__":

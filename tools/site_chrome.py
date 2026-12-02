@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 BASE = "https://ultradeeprange.github.io/udeep/"                 # where the site will be served; one place to change
 REPO = "https://github.com/ultradeeprange/udeep"
-NAV = [("index.html", "Home"), ("gallery/index.html", "Real data"), ("profile/index.html", "Profile"),
+NAV = [("index.html", "Home"), ("make/index.html", "Make a figure"), ("gallery/index.html", "Real data"), ("profile/index.html", "Profile"),
        ("anatomy/index.html", "Inside a file"),
        ("apps/index.html", "In your apps"), ("view/index.html", "Live view"), ("standard/index.html", "Standardisation"),
        ("trust/index.html", "Trust"),
@@ -38,9 +38,11 @@ CHECK_DESCRIPTIONS = {
 START, END = "<!-- chrome:head -->", "<!-- /chrome:head -->"
 CSP = re.compile(r'<meta http-equiv="Content-Security-Policy" content="[^"]*">\n?')
 # The live view compiles the project's Rust core as WebAssembly: 'wasm-unsafe-eval' allows that, and not eval.
-WASM = ("view/index.html",)
+WASM = ("view/index.html", "make/index.html")
 # The SVG check carries its test pattern inside inline SVG as data: images (that is what it tests).
 DATA_IMAGES = ("check/svg/index.html",)
+# The Make page shows the figure it has just written, from memory, as a blob: image (it never leaves the page).
+BLOB_IMAGES = ("make/index.html",)
 INLINE = re.compile(r'<script(?![^>]*\ssrc=)[^>]*>|\sstyle="|\son[a-z]+="', re.IGNORECASE)
 # The pages are written dark first (their own :root holds the dark palette). This block, placed after a page's own
 # styles, adds the few tokens the pages share and the light palette: for a viewer whose system asks for light, and
@@ -130,7 +132,7 @@ def with_policy(rel: str, s: str) -> str:
         hashes += [h] if h not in hashes else []
     script = "'self'" + (" 'wasm-unsafe-eval'" if rel in WASM else "")
     style = " ".join(["'self'", *hashes])
-    images = "img-src 'self' data:; " if rel in DATA_IMAGES else ""
+    images = ("img-src 'self' data:; " if rel in DATA_IMAGES else "img-src 'self' blob:; " if rel in BLOB_IMAGES else "")
     policy = (f"default-src 'self'; script-src {script}; style-src {style}; {images}"
               "object-src 'none'; base-uri 'none'; form-action 'none'")
     s = CSP.sub("", s)

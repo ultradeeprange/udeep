@@ -136,8 +136,10 @@ def test_every_page_has_a_content_security_policy_that_fits_it():
         assert m and text.index(m.group(0)) < text.index("<title>"), rel
         policy = dict(d.strip().split(" ", 1) for d in m.group(1).split(";"))
         assert policy["default-src"] == "'self'" and policy["object-src"] == policy["base-uri"] == "'none'", rel
-        assert policy["script-src"] == ("'self' 'wasm-unsafe-eval'" if rel == "view/index.html" else "'self'"), rel
-        assert policy.get("img-src", "'self'") == ("'self' data:" if rel == "check/svg/index.html" else "'self'"), rel
+        wasm = rel in ("view/index.html", "make/index.html")         # the pages that run the core as WebAssembly
+        assert policy["script-src"] == ("'self' 'wasm-unsafe-eval'" if wasm else "'self'"), rel
+        images = {"check/svg/index.html": "'self' data:", "make/index.html": "'self' blob:"}   # the Make page shows its own file
+        assert policy.get("img-src", "'self'") == images.get(rel, "'self'"), rel
         styles = {sha256(css) for css in re.findall(r"<style\b[^>]*>(.*?)</style>", text, re.DOTALL | re.I)}
         assert set(policy["style-src"].split()) == {"'self'", *styles}, rel
         assert not any(word in m.group(1) for word in ("'unsafe-inline'", "'unsafe-eval'", "http")), rel

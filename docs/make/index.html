@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'sha256-RYoI+CkI0W27herCpR/cNyRmtnVDlG5XaXvmIiJxvxI=' 'sha256-7A2k4qsoV3UC3gC3oPsNfG3ft8wtgsw9tmK0EE8cxJo='; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Make a figure · UDeep</title>
+<meta name="description" content="Open a file of numbers (FITS, TIFF, PNG, CSV or .npy), say where white goes and why, and save a UDeep figure: nothing to install, no code, and the file never leaves your computer.">
+<link rel="stylesheet" href="../fonts/plex.css">
+<style>
+  :root {
+    color-scheme: dark;
+    --ground: #111316; --panel: #191d22; --raise: #20252b; --line: #2b3138;
+    --ink: #e4e8ec; --muted: #939da7; --tag: #8cc2e6; --warm: #e8b04a; --good: #9fd49a; --bad: #e39a8a;
+    --sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --cond: "IBM Plex Sans Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.6 var(--sans); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding-inline: 20px; }
+  a { color: var(--tag); text-underline-offset: 2px; }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--tag); outline-offset: 2px; }
+  h1, h2, h3 { font-family: var(--cond); font-weight: 600; text-wrap: balance; margin: 0; }
+  h1 { font-size: clamp(32px, 4.6vw, 48px); line-height: 1.06; }
+  h2 { font-size: 22px; line-height: 1.2; }
+  p { margin: 0; max-width: 70ch; }
+  .muted { color: var(--muted); }
+  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  code { font-family: var(--mono); font-size: 13.5px; }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; gap: 20px; align-items: center; justify-content: space-between; padding-block: 14px; flex-wrap: wrap; }
+  .brand { font-family: var(--mono); font-weight: 600; text-decoration: none; color: var(--ink); }
+  .brand b { color: var(--warm); font-weight: 600; }
+  nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; }
+  nav a { color: var(--muted); text-decoration: none; } nav a:hover, nav a[aria-current] { color: var(--ink); }
+  .intro { padding-block: 44px 26px; display: grid; gap: 14px; }
+  section { padding-block: 30px; border-top: 1px solid var(--line); }
+  section > .wrap { display: grid; gap: 18px; }
+
+  .steps { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); counter-reset: step; }
+  .steps li { list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; font-size: 14px; }
+  .steps li::before { counter-increment: step; content: counter(step); display: block; font: 600 22px var(--cond); color: var(--warm); }
+  .steps { padding: 0; margin: 0; }
+
+  .drop { border: 1.5px dashed var(--line); border-radius: 8px; padding: 26px 20px; display: grid; gap: 8px; justify-items: start; background: var(--panel); }
+  .drop.over { border-color: var(--warm); }
+  .drop strong { font-family: var(--cond); font-size: 19px; font-weight: 600; }
+  #opened { font-size: 14px; }
+  #opened b { font-family: var(--mono); font-weight: 600; }
+
+  .bench { display: grid; gap: 26px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: start; }
+  .controls { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 14px; align-items: center; font-size: 14px; }
+  .controls label, .controls .label { color: var(--muted); }
+  .controls h3 { grid-column: 1 / -1; font-size: 15px; color: var(--ink); margin-top: 8px; }
+  .controls h3:first-child { margin-top: 0; }
+  input[type="number"], input[type="text"], input[type="url"], select { font: 14px var(--sans); color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; width: 100%; min-width: 0; }
+  input:invalid, input.missing { border-color: var(--bad); }
+  input[type="range"] { width: 100%; accent-color: var(--warm); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .knee { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 8px; align-items: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 2; }
+  button { font: 600 14px var(--sans); color: var(--ink); background: var(--raise); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; cursor: pointer; }
+  button.chip { font-weight: 400; font-size: 12.5px; padding: 3px 9px; border-radius: 99px; }
+  button.go { background: var(--warm); color: var(--ground); border-color: var(--warm); font-size: 15px; padding: 9px 18px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 14px; grid-column: 1 / -1; }
+
+  figure { margin: 0; display: grid; gap: 10px; }
+  .plate { background: var(--plate, #000); border: 1px solid var(--line); border-radius: 6px; min-height: 220px; display: grid; place-items: center; overflow: hidden; }
+  .plate img { display: block; max-width: 100%; max-height: 560px; image-rendering: pixelated; dynamic-range-limit: no-limit; }
+  .plate .empty { color: var(--muted); font-size: 14px; padding: 20px; text-align: center; }
+  figcaption { font-size: 14px; color: var(--muted); }
+  #problem { color: var(--bad); font-size: 14px; min-height: 1.4em; }
+  #notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+  #notes li { padding-left: 22px; position: relative; }
+  #notes li::before { position: absolute; left: 0; font-family: var(--mono); font-weight: 600; }
+  #notes li.yes::before { content: "+"; color: var(--good); } #notes li.warn::before { content: "!"; color: var(--warm); }
+  #notes li.note::before { content: "·"; color: var(--muted); } #notes li.note { color: var(--muted); }
+  .saves { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .saves a { font: 600 14px var(--sans); text-decoration: none; background: var(--raise); border: 1px solid var(--line); border-radius: 4px; padding: 8px 14px; color: var(--ink); }
+  .saves a.main { background: var(--good); border-color: var(--good); color: var(--ground); }
+  #caption { font: 13px/1.55 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; margin: 0; font-size: 13px; }
+  dt { font-family: var(--mono); color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
+  footer { border-top: 1px solid var(--line); padding-block: 28px 48px; font-size: 13px; color: var(--muted); }
+  [hidden] { display: none !important; }
+  @media (max-width: 860px) { .bench, .steps { grid-template-columns: 1fr; } }
+</style>
+<!-- chrome:head -->
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://ultradeeprange.github.io/udeep/make/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="UDeep">
+<meta property="og:title" content="Make a figure · UDeep">
+<meta property="og:description" content="Open a file of numbers (FITS, TIFF, PNG, CSV or .npy), say where white goes and why, and save a UDeep figure: nothing to install, no code, and the file never leaves your computer.">
+<meta property="og:url" content="https://ultradeeprange.github.io/udeep/make/">
+<meta property="og:image" content="https://ultradeeprange.github.io/udeep/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<style id="theme">
+  :root { --soft: #cfd5db; --warm-line: #5a4a26; --yes: #9fd49a; --no: #e39a8a; --str: #b5d49a; --yes-line: #3f5a3c;
+          --plate: #111316; }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) { color-scheme: light; --ground: #f3f4f6; --panel: #ffffff; --raise: #e6e9ed;
+      --line: #d2d7dd; --ink: #15191d; --muted: #56616c; --faint: #7b8691; --tag: #1c6aa0; --warm: #8f6200;
+      --soft: #2c343b; --warm-line: #d8bf85; --yes: #2c7a27; --no: #b0452f; --str: #3a7a1c; --yes-line: #a9cfa4;
+      --good: #2c7a27; --bad: #b0452f;
+      --plate: #ffffff; }
+  }
+  :root[data-theme="light"] { color-scheme: light; --ground: #f3f4f6; --panel: #ffffff; --raise: #e6e9ed;
+    --line: #d2d7dd; --ink: #15191d; --muted: #56616c; --faint: #7b8691; --tag: #1c6aa0; --warm: #8f6200;
+    --soft: #2c343b; --warm-line: #d8bf85; --yes: #2c7a27; --no: #b0452f; --str: #3a7a1c; --yes-line: #a9cfa4;
+      --good: #2c7a27; --bad: #b0452f;
+    --plate: #ffffff; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  /* tables, the same on every page: a panel, readable headings, and a mark before each verdict */
+  .scroll:has(> table) { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 16px; }
+  .scroll > table th { color: var(--ink); }
+  .scroll > table td:first-child { font-weight: 600; color: var(--ink); }
+  td.yes, td.y, td.done { color: var(--yes); } td.no, td.n { color: var(--no); } td.part, td.p, td.next { color: var(--warm); }
+  td.later { color: var(--muted); }
+  td.yes::before, td.y::before, td.done::before { content: "\2713\00a0"; font-weight: 700; }
+  td.no::before, td.n::before { content: "\2717\00a0"; font-weight: 700; }
+  td.part::before, td.p::before { content: "\25D0\00a0"; }
+  td.next::before { content: "\2192\00a0"; }
+  td.later::before { content: "\25CB\00a0"; }
+  tr.ours td { background: var(--raise, var(--panel)); border-top: 2px solid var(--warm); border-bottom: 2px solid var(--warm); }
+  tr.ours td:first-child { color: var(--warm); }
+  picture { display: block; }
+  .plate.themed { background: var(--plate); }
+</style>
+<link rel="stylesheet" href="../site.css">
+<script src="../site.js" defer></script>
+<!-- /chrome:head -->
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="../index.html">U<b>Deep</b></a>
+  <nav aria-label="Site"><a href="../index.html">Home</a><a href="../make/index.html" aria-current="page">Make a figure</a><a href="../gallery/index.html">Real data</a><a href="../profile/index.html">Profile</a><a href="../anatomy/index.html">Inside a file</a><a href="../apps/index.html">In your apps</a><a href="../view/index.html">Live view</a><a href="../standard/index.html">Standardisation</a><a href="../trust/index.html">Trust</a><a href="../evidence/index.html">Evidence</a><a href="../questions/index.html">Questions</a><a href="../check/index.html">Device checks</a><a href="../roadmap/index.html">Roadmap</a><a href="../about/index.html">About</a><a href="https://github.com/ultradeeprange/udeep">GitHub</a></nav>
+</div></header>
+
+<main>
+<div class="wrap intro">
+  <span class="eyebrow">Make a figure · nothing to install</span>
+  <h1>Your numbers in, a UDeep figure out</h1>
+  <p>Open a file of measurements, say where white goes and why, and save. You get an ordinary JPEG that every
+    screen shows, brighter than white where the screen can, and that says inside it how your numbers became light.
+    No code, no account, and your file never leaves your computer: the page does the work itself.</p>
+  <ol class="steps">
+    <li><b>Open</b> a FITS, TIFF, PNG, CSV or NumPy file: a single channel of numbers, not a photograph.</li>
+    <li><b>Say where white goes</b>, and why: the value shown at the brightest an ordinary screen can show.</li>
+    <li><b>Save</b> the figure, and the caption to go with it. Optionally a 16-bit PNG that keeps the numbers.</li>
+  </ol>
+</div>
+
+<section><div class="wrap">
+  <h2>1. Open your numbers</h2>
+  <label class="drop" id="drop" for="file">
+    <strong>Drop a file here, or choose one</strong>
+    <span class="muted">FITS · TIFF (one channel) · PNG (grey, 8 or 16 bits) · CSV or other text · NumPy .npy, up to 8 megapixels</span>
+    <input id="file" type="file" accept=".fits,.fit,.fts,.tif,.tiff,.png,.csv,.tsv,.txt,.dat,.npy">
+  </label>
+  <p class="muted">No file to hand? <button class="chip" id="example" type="button">Try a synthetic detector frame</button></p>
+  <div id="opened" hidden></div>
+</div></section>
+
+<section id="stage" hidden><div class="wrap">
+  <h2>2. Say what it is, and where white goes</h2>
+  <div class="bench">
+    <div class="controls">
+      <h3>What the numbers are</h3>
+      <label for="unit">Unit</label>
+      <input id="unit" type="text" placeholder="counts, K, Jy/beam, HU, mV …" required>
+      <label for="source">Where the data is kept</label>
+      <input id="source" type="text" placeholder="optional: a DOI or a link">
+      <label for="noise">Noise</label>
+      <div class="pair"><select id="noise"><option value="unknown">unknown</option><option value="constant">constant, ±</option>
+        <option value="poisson">Poisson, gain</option><option value="relative">relative, fraction</option></select>
+        <input id="noiseSize" type="number" step="any" min="0" aria-label="Size of the noise" disabled></div>
+
+      <h3>Where white goes</h3>
+      <label for="kneeSlider">White at</label>
+      <div class="knee"><input id="kneeSlider" type="range" min="0" max="1000" aria-label="White, along the range"><input id="knee" type="number" step="any" aria-label="White, in data units"></div>
+      <span class="label">Starting points</span>
+      <div class="chips" id="chips"></div>
+      <label for="rule">Because</label>
+      <select id="rule"><option value="physical">physical: a value that means something (a threshold, a limit)</option>
+        <option value="statistical">statistical: so many noise levels above the background</option>
+        <option value="preset">preset: a convention of the field or the instrument</option>
+        <option value="percentile">percentile: picked from the data, exploratory</option></select>
+      <label for="why">In a line</label>
+      <input id="why" type="text" placeholder="written into the file: e.g. the detector's linear limit" required>
+
+      <h3>How the rest is drawn</h3>
+      <label for="low">Range</label>
+      <div class="pair"><input id="low" type="number" step="any" aria-label="Bottom of the range"><input id="high" type="number" step="any" aria-label="Top of the range"></div>
+      <label for="stretch">Stretch</label>
+      <select id="stretch"><option value="linear">linear</option><option value="log">log</option><option value="asinh">asinh</option></select>
+      <label for="width" id="widthLabel" hidden>asinh width</label>
+      <div id="widthRow" hidden><input id="width" type="number" step="any" value="1"></div>
+      <label for="map">Colours</label>
+      <select id="map"><option value="grey">grey</option><option value="fire/3">fire</option><option value="ice/3">ice</option></select>
+      <label for="headroom">Above white, up to</label>
+      <select id="headroom"><option value="2">2 × white</option><option value="4" selected>4 × white</option><option value="8">8 × white</option><option value="16">16 × white</option></select>
+      <label for="preset">Above white</label>
+      <select id="preset"><option value="extend">Extend: everything above white is brighter</option><option value="highlight">Highlight: single bright pixels held at white</option></select>
+      <label class="check"><input id="flip" type="checkbox"> First row at the bottom (as FITS files are drawn)</label>
+      <label class="check"><input id="png" type="checkbox"> Also save a 16-bit PNG that keeps the numbers</label>
+    </div>
+
+    <figure>
+      <div class="plate" id="plate"><div class="empty">The figure appears here once it is made.</div></div>
+      <figcaption id="shown">On an HDR screen in Chrome, Edge or Safari, the values above white glow; elsewhere they are white.</figcaption>
+      <div><button class="go" id="make" type="button">Make the figure</button></div>
+      <div id="problem" role="alert"></div>
+      <ul id="notes"></ul>
+    </figure>
+  </div>
+</div></section>
+
+<section id="done" hidden><div class="wrap">
+  <h2>3. Save it</h2>
+  <div class="saves"><a id="saveJpeg" class="main" download>Save the figure (JPEG)</a><a id="savePng" download hidden>Save the 16-bit PNG</a>
+    <button id="copy" type="button">Copy the caption</button></div>
+  <p class="muted">Put the caption under the figure in your paper or slides: it says what the brightness means and
+    names the data, so a reader can check the figure against it.</p>
+  <pre id="caption"></pre>
+  <h3>What the file declares</h3>
+  <p class="muted">The properties written inside the JPEG (profile section 8). Anyone can read them back, and check
+    them: <code>python -m udeep.validate figure.jpg</code>.</p>
+  <dl id="declared"></dl>
+</div></section>
+</main>
+
+<footer><div class="wrap"><p>UDeep · the files are written by the project's Rust core built as WebAssembly
+  (<code>udeep_core.wasm</code>, through <code>udeepwasm.js</code>): the same code the Python and Julia packages
+  call, and tested to write the same declaration and the same pixels as the Python package
+  (<code>tests/test_make.py</code>). The page sends nothing anywhere.</p></div></footer>
+
+<script src="../view/udeepwasm.js"></script>
+<script src="readers.js"></script>
+<script src="figure.js"></script>
+<script src="make.js"></script>
+</body>
+</html>
