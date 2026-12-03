@@ -30,7 +30,8 @@ jobs:
             --target-dir core/target/view
           cp core/target/view/wasm32-unknown-unknown/release/udeep_core.wasm docs/view/udeep_core.wasm
           ls -l docs/view/udeep_core.wasm
-          cargo build --release --locked --target wasm32-unknown-unknown --manifest-path core/Cargo.toml \n            --features jpeg,png --target-dir core/target/make
+          cargo build --release --locked --target wasm32-unknown-unknown --manifest-path core/Cargo.toml \
+            --features jpeg,png --target-dir core/target/make
           cp core/target/make/wasm32-unknown-unknown/release/udeep_core.wasm docs/make/udeep_core.wasm
           ls -l docs/make/udeep_core.wasm
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
