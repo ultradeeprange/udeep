@@ -609,7 +609,8 @@ Open issues:
    19.5 HU wide: rounding is 0.94 of the noise at its worst, and over the limit across 92 % of the range.
    *Added 2026-10-14.* For a 16-bit PQ PNG it works out the stored levels (`udeep.metadata.data_steps_pq16`),
    but does not yet compose the declaration itself: the caller does, as the repository's worked example
-   `examples/detector_record.py` shows. It reads such a file back as data (`udeep.read_png_data`), whatever its
+   `examples/detector_record.py` shows. *Added 2026-12-28:* for a matplotlib figure saved as a PNG it does
+   (`udeep.mpl.savefig_hdr`), and declares it a rendering. It reads such a file back as data (`udeep.read_png_data`), whatever its
    colour map. *Added 2026-10-21.* So does the Rust core (`udeep_png_pq_values`), and through it the Julia package
    and the WebAssembly binding. Until that date the reference's reader gave no value for data in the lowest levels
    of a range, which near black are narrower than its sampling, and with a colour map it read a colour held
