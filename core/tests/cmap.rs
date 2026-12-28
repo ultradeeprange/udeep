@@ -1,6 +1,7 @@
 //! The generator against the published tables it was ported from: every registered map, version and headroom,
 //! made again here at the published node count. The published table is the definition (profile 6.10), so this
-//! checks the port, not the tables: a table this crate makes is carried by the file that uses it.
+//! checks the port, not the tables: a table this crate makes is carried by the file that uses it. The Display P3
+//! maps are published as tables only: their generator is in the Python reference and is not ported.
 
 use std::path::PathBuf;
 
@@ -24,6 +25,10 @@ fn the_generator_makes_every_published_table_again() {
     for (key, entry) in index["tables"].as_object().unwrap() {
         let (map, _) = key.split_once('@').unwrap();
         let (name, version) = map.split_once('/').unwrap();
+        if name.ends_with("-p3") {
+            assert!(!cmap::is_registered(name, version.parse().unwrap()), "{key}");
+            continue;
+        }
         let headroom = entry["headroom"].as_f64().unwrap();
         let bytes = std::fs::read(tables().join(entry["file"].as_str().unwrap())).unwrap();
         let published: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|&b| f32::from_le_bytes(b)).collect();

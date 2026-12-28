@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-EIZJyItkYh0lTWvLL+6TpKwXnn9t4RWR6HhH54zxvhI='; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Colour check · udeep</title><meta name="description" content="Shapes that can be seen only where a screen and browser show Display P3 colour, with controls."><link rel="stylesheet" href="../../fonts/plex-mono-sans.css"><style>
+  :root { color-scheme: dark; --ground: #121417; --panel: #1b1f24; --ink: #e3e7eb; --muted: #909aa4;
+          --tag: #8cc2e6; --line: #2b3138;
+          --sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+          --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.55 var(--sans); }
+  main { max-width: 760px; margin: 0 auto; padding-inline: 16px; padding-block: 28px 64px; }
+  a { color: var(--tag); }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 10px; text-wrap: balance; }
+  h2 { font-size: 18px; margin: 34px 0 6px; }
+  p { margin: 0 0 10px; max-width: 68ch; } .muted { color: var(--muted); }
+  .row { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .id { font-family: var(--mono); font-weight: 600; color: var(--tag); letter-spacing: .06em; }
+  code { font-family: var(--mono); font-size: 13px; }
+  img, video, svg { dynamic-range-limit: no-limit; display: block; max-width: 100%; height: auto; }
+  video { width: 100%; background: #000; }
+  .crumb { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+  .v { width: 160px; height: 160px; background: #ffffff; padding: 30px; }
+  .v span { display: block; width: 100px; height: 100px; background: #ffffff; }
+
+  .g { width: 300px; height: 300px; padding: 75px; } .g span { display: block; width: 150px; height: 150px; }
+  .g { background: rgb(255 0 0); } .g span { background: color(display-p3 1 0 0); }
+</style><!-- chrome:head -->
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://ultradeeprange.github.io/udeep/check/gamut/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="UDeep">
+<meta property="og:title" content="Colour check · udeep">
+<meta property="og:description" content="Shapes that can be seen only where a screen and browser show Display P3 colour, with controls.">
+<meta property="og:url" content="https://ultradeeprange.github.io/udeep/check/gamut/">
+<meta property="og:image" content="https://ultradeeprange.github.io/udeep/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../site.css">
+<script src="../../site.js" defer></script>
+<!-- /chrome:head -->
+</head><body><main><p class="crumb"><a href="../../index.html">UDeep</a> / <a href="../index.html">device checks</a></p><h1>Does this screen show Display P3 colour?</h1><p>P3 is a wider range of colours than ordinary web colour (sRGB). Each strip is a red, a green and a cyan square. For each square, note whether you see <b>a shape</b> inside it, and which.</p><div class="row"><p><span class="id">G0</span> Control: must be three plain squares</p><img src="srgb.png" width="900" height="300" alt="three coloured squares, G0"></div><div class="row"><p><span class="id">G1</span> Control: must show a shape in every square</p><img src="visible.png" width="900" height="300" alt="three coloured squares, G1"></div><div class="row"><p><span class="id">G2</span> 16-bit PNG with P3 shapes</p><img src="p3.png" width="900" height="300" alt="three coloured squares, G2"></div><div class="row"><p><span class="id">G3</span> The browser's own P3 red, as page colour and not a picture</p><div class="g"><span></span></div></div><p>Shapes in G2, however faint, mean that this browser and screen show P3 from a UDeep PNG. A shape in G3 and none in G2 means that the screen can and the picture's path does not. None in either means that the screen or the browser shows sRGB only. If a control fails, the result doesn't count.</p><p class="muted">The shapes are faint by nature: they differ from their squares in how saturated the colour is. Seeing them says nothing about whether the wider colour makes a figure easier to read, which has not been tested.</p></main></body></html>

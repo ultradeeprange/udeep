@@ -14,7 +14,8 @@ and wants a new version. A table that was never published can be made again by d
 
 Format: one file per (map, reference headroom). Two segments of NODES nodes x 3 numbers, little-endian float32:
 first light 0..1, then light 1..headroom; nodes evenly spaced in light; linear RGB, BT.709 primaries, in multiples
-of SDR white. Colours between nodes are linear interpolations.
+of SDR white. Colours between nodes are linear interpolations. A Display P3 map is held in the same numbers: its
+colours outside sRGB have a negative component.
 """
 from __future__ import annotations
 
@@ -35,8 +36,8 @@ def main() -> None:
              "cicp": {"colour_primaries": 1, "transfer_characteristics": 8,
                       "note": "ITU-T H.273 code points: 1 = BT.709 primaries, 8 = linear"},
              "version": cm.VERSION, "nodes": cm.NODES, "tables": {}}
-    for version in sorted(cm.DEFINITIONS):
-        for name in sorted(cm.DEFINITIONS[version]):
+    for family in (cm.DEFINITIONS, cm.WIDE_DEFINITIONS):
+        for version, name in sorted((v, n) for v in family for n in family[v]):
             for headroom in cm.REGISTERED_HEADROOMS:
                 t = cm.generate(name, headroom, version=version)
                 file = cm._file(name, headroom, version)

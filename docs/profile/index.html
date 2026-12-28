@@ -302,20 +302,31 @@ file. Layers 4 and 5 are guidance.</p>
     the one its data was mapped at. To change the headroom, the data is mapped again.
 - 6.8 <strong>The SDR rendering.</strong> Every figure MUST have a fair SDR rendering. Below the knee it is identical to the
   HDR rendering; above it, values are clipped at SDR white. All conclusions drawn from the figure MUST be
-  supported by the SDR rendering alone. In publication it is the figure of record.
+  supported by the SDR rendering alone. In publication it is the figure of record. <em>Added 2026-12-28:</em> where the
+  HDR rendering uses a Display P3 map (6.9), the SDR rendering uses the sRGB map it is made from. The two then have the
+  same light below the knee and differ in how saturated a colour is.
 - 6.9 <strong>Colour.</strong> HDR deliveries SHOULD use BT.2020 primaries. A colour map used for a data-referred figure
   MUST have strictly increasing lightness, so that the mapping stays invertible. <em>Stated 2026-10-10:</em> lightness is
   Jz of Jzazbz, compared from each node of the map's table to the next; a registered map MUST also rise so under
   simulated protanopia, deuteranopia and tritanopia (Machado et al. 2009, full severity), so that order can be
   read from lightness alone by a viewer with any of them.
+  - <strong>Display P3.</strong> <em>Added 2026-12-28.</em> A colour map MAY hold colours outside sRGB, within Display P3 (SMPTE EG 432-1
+    primaries with a D65 white) and BT.2020. A file whose map does MUST declare <code>udeep:ColourGamut</code> as <code>display-p3</code>; a
+    file that does not declare it has no colour outside sRGB. Colour outside sRGB MUST NOT carry meaning that lightness
+    does not. Such a figure is delivered as a PQ image. A gain-map JPEG on an sRGB base MUST NOT declare it. Whether
+    the wider gamut helps a reader has not been tested, and a screen shows it only if its panel and its software do
+    (Annex A applies to a claim that one does).
 - 6.10 <strong>A colour map is a table.</strong> <em>Added 2026-10-08.</em> A map from light to colour is defined by a table of two
   segments, light 0 to 1 and 1 to the reference headroom, each of N evenly spaced nodes holding linear RGB
   (BT.709 primaries, multiples of diffuse white). Colours between nodes are linear interpolations in linear light.
   The table is the definition: every implementation that interpolates the same numbers gets the same colours.
+  <em>Added 2026-12-28.</em> A colour outside sRGB has a negative component in these primaries. A reader MUST keep it through
+  the interpolation and MUST NOT clip it before converting to the primaries it writes or shows.
   - <strong>Registered maps</strong> are named <code>name/version</code> and are published as tables of 4,097 nodes per segment for the
     reference headrooms 2, 4, 8 and 16. Below white a registered map does not depend on the headroom. A version,
     once published, is never changed and never withdrawn: a correction is a new version. Registered today:
     <code>fire/1</code>, <code>ice/1</code>, <code>fire/2</code>, <code>ice/2</code>, <code>fire/3</code> and <code>ice/3</code>; version 3 is the one to use (§10, point 10).
+    <em>Added 2026-12-28:</em> <code>fire-p3/1</code> and <code>ice-p3/1</code>, the Display P3 versions of <code>fire/3</code> and <code>ice/3</code> (6.8, 6.9).
   - <em>Added 2026-10-11.</em> An implementation MUST take a registered map from its published table, and MUST NOT
     compute it afresh. The program that made the tables does not give the same numbers on every machine: its
     results depend on which processor-specific routines its numerical libraries choose. Where a version-2 map
@@ -556,9 +567,14 @@ the mapped light. Rounding adds error with standard deviation Δx_q / √12.</p>
 <td>Text</td>
 <td>required unless the map is <code>grey</code> or a registered map at a registered headroom: the table itself, as the node count, <code>;</code>, then base64 of the two segments' numbers (little-endian float32, row by row). <em>Added 2026-10-08.</em></td>
 </tr>
+<tr>
+<td><code>udeep:ColourGamut</code></td>
+<td>Text</td>
+<td>required where the colour map holds colours outside sRGB, and absent otherwise: <code>display-p3</code> (§6.9). <em>Added 2026-12-28.</em></td>
+</tr>
 </tbody>
 </table></div>
-<p><code>NoiseParameter</code>, <code>DerivedMask</code>, <code>ColourMapTable</code> and <code>SdrDigest</code> are required in the cases their rows state.
+<p><code>NoiseParameter</code>, <code>DerivedMask</code>, <code>ColourMapTable</code>, <code>SdrDigest</code> and <code>ColourGamut</code> are required in the cases their rows state.
   <code>Preset</code>, <code>RoundingToNoise</code>, <code>DataDigest</code>, <code>DataDigestSha3</code>, <code>SdrDigestSha3</code>, <code>DataSource</code> and <code>DataUnitCode</code>
   are optional. Every other property
   MUST be present, including one whose value is zero or the usual one (<code>Masked</code>, <code>DerivedMasked</code>, <code>StretchOffset</code>,
@@ -599,7 +615,8 @@ the mapped light. Rounding adds error with standard deviation Δx_q / √12.</p>
   range, the knee and its position, the form above the knee, a proportional mapping's end point, a number that is
   not finite); <code>MaxDataStep</code> or <code>NoiseParameter</code> is not a finite number greater than zero; <code>RoundingToNoise</code> is
   negative or not finite; <code>Masked</code> or <code>DerivedMasked</code> is negative; <code>DerivedMasked</code> is above zero and no
-  <code>DerivedMask</code> is named; <code>DataDigestSha3</code> or <code>SdrDigestSha3</code> is declared without <code>DataDigest</code> or <code>SdrDigest</code>; or <code>Record</code> is <code>data-record</code> with an <code>unknown</code> noise model. A reader MUST refuse a
+  <code>DerivedMask</code> is named; <code>DataDigestSha3</code> or <code>SdrDigestSha3</code> is declared without <code>DataDigest</code> or <code>SdrDigest</code>; <code>ColourGamut</code> is anything but
+  <code>display-p3</code>, or is not the gamut of the registered map declared; or <code>Record</code> is <code>data-record</code> with an <code>unknown</code> noise model. A reader MUST refuse a
   packet that contains a document-type or entity declaration (<code>&lt;!DOCTYPE</code>, <code>&lt;!ENTITY</code>).</p>
 </li>
 <li>
@@ -821,7 +838,7 @@ read with Pillow, none of its 190 was above 1.05 × the headroom (the largest 1.
 read 1.048 ×. So a writer's check holds exactly only on the decoder it was made with. No viewer has been tested. From
 2026-10-11 the reference package writes and reads with the Rust core's decoder wherever that library is present, so
 that its own files are read by the decoder that checked them.</p>
-<p>The conformance suite is the reference implementation's golden vectors (<code>golden.json</code>, format 2): 101 cases of
+<p>The conformance suite is the reference implementation's golden vectors (<code>golden.json</code>, format 2): 111 cases of
 17 kinds. They cover the stages, the colour-map tables, mapping records run forwards and backwards, stored levels
 and the data criterion under each noise model for an 8-bit gain map and for a 16-bit PQ PNG, the mask rule, the digests, the metadata's serialised form, the
 generated caption and the ISO 21496-1 block's bytes. Every case states how closely a result must agree. Four
@@ -843,7 +860,7 @@ classes are in use:</p>
 <tr>
 <td>2 × 10⁻⁶, relative and absolute</td>
 <td>anything through a float32 colour-map table: the map lookups, and mapping records with a colour map</td>
-<td>7</td>
+<td>9</td>
 </tr>
 <tr>
 <td>10⁻⁹, relative and absolute</td>
@@ -853,7 +870,7 @@ classes are in use:</p>
 <tr>
 <td>exact</td>
 <td>text, bytes and yes-or-no results: the tables' digests, the digests of §8.6 by either hash, the metadata text, the caption, the mask rule and the ISO 21496-1 block</td>
-<td>35</td>
+<td>43</td>
 </tr>
 </tbody>
 </table></div>
@@ -863,9 +880,9 @@ at 203 cd/m² (9.1.1), sampled finer than the levels so that the count is the fi
 PQ path itself: sixteen-bit codes are fine enough that a colour table read in other float32 arithmetic would move
 codes near a rounding tie. Each case was checked, when it was made, to keep every code under a relative change of
 10⁻¹² in the light.</p>
-<p>Implementations, on 2026-12-28. The Python reference generates the suite and reproduces all 101 cases. The
-JavaScript port reproduces 58: every case of the 13 kinds it implements. It does not compute stored levels and
-does not write the metadata or the caption. The Rust core implements all 17 kinds; it reproduces all 101 cases,
+<p>Implementations, on 2026-12-28. The Python reference generates the suite and reproduces all 111 cases. The
+JavaScript port reproduces 68: every case of the 13 kinds it implements. It does not compute stored levels and
+does not write the metadata or the caption. The Rust core implements all 17 kinds; it reproduces all 111 cases,
 and so does a WebAssembly build of the same core through its C interface and JavaScript binding. A Julia binding
 calls the Rust core and takes the mapping, digest and levels cases from the same file.</p>
 <p><em>Independent decoders, 2026-10-14.</em> Google's reference library for gain maps, libultrahdr (v2.0.2, commit
@@ -1345,6 +1362,10 @@ form needs about one bit more at the middle of the shoulder, because it spreads 
 <li>2026-12-28 · <strong>The count of golden vectors corrected</strong> (§10): 101 cases of 17 kinds, which the suite has held since
   the three SHA3-256 cases were added on 2026-10-23, 58 of them reproduced by the JavaScript port. The text still
   gave the counts of 2026-10-21. No requirement, vector or file changes.</li>
+<li>2026-12-28 · <strong>Display P3 colour maps</strong> (6.8, 6.9, 6.10, 8.1, 8.5): a map may hold colours outside sRGB, within
+  Display P3; <code>fire-p3/1</code> and <code>ice-p3/1</code> are registered; <code>ColourGamut</code> states it and is required then; the SDR figure
+  of record keeps the sRGB map; and a gain-map JPEG on an sRGB base cannot carry one. No file made before is
+  affected. The golden vectors gain ten cases, 111 in all: the eight tables, and a lookup in each map.</li>
 </ul>
 <h2 id="references">References</h2>
 <ul>

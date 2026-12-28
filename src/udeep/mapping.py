@@ -12,6 +12,7 @@ written against the Array API standard, so they run on any array library that fo
 """
 from __future__ import annotations
 
+import dataclasses
 import math
 import re
 from dataclasses import dataclass
@@ -129,10 +130,11 @@ class Mapping:
         cm = _cmap_module()
         table = None
         if cmap != "grey":
-            known = cm.parse(cmap) if "/" in cmap else (cmap, cm.VERSION)
-            if known is None or known[0] not in cm.DEFINITIONS[known[1]]:
-                raise ValueError(f"unknown colour map {cmap!r}; have grey, {', '.join(sorted(cm.MAPS))}, and each "
-                                 f"with a version from {sorted(cm.DEFINITIONS)}, such as 'fire/1'")
+            known = cm.parse(cmap if "/" in cmap else cm.identifier(cmap))
+            if known is None:
+                raise ValueError(f"unknown colour map {cmap!r}; have grey, "
+                                 f"{', '.join(sorted([*cm.MAPS, *cm.WIDE_DEFINITIONS[cm.WIDE_VERSION]]))}, and each with "
+                                 f"a version, such as 'fire/1' (fire and ice: {sorted(cm.DEFINITIONS)})")
             cmap, version = known
             if not cm.is_registered(float(headroom)):
                 table = cm.table(cmap, float(headroom), version).to_text()
@@ -140,6 +142,18 @@ class Mapping:
                    range_high=float(stretch["hi"]), knee=float(knee), reference_headroom=float(headroom),
                    stretch_width=float(stretch.get("width", 1.0)), stretch_offset=float(stretch.get("offset", 0.0)),
                    colour_map="grey" if cmap == "grey" else cm.identifier(cmap, version), colour_map_table=table)
+
+    @property
+    def sdr(self) -> Mapping:
+        """The record whose colours the SDR figure of record is drawn with. It is this one, unless the colour map is
+        a Display P3 one: then it is the same mapping with the sRGB map that one is made from (profile 6.8)."""
+        cm = _cmap_module()
+        name = cm.sdr_counterpart(self.colour_map)
+        if name == self.colour_map:
+            return self
+        table = None if cm.is_registered(self.reference_headroom) else \
+            cm.table(cm.parse(name)[0], self.reference_headroom, cm.parse(name)[1]).to_text()
+        return dataclasses.replace(self, colour_map=name, colour_map_table=table)
 
     # ---- derived numbers
 
@@ -181,7 +195,8 @@ class Mapping:
         return self.light_at(self.position(x), headroom)
 
     def colours(self, y, dtype=np.float64):
-        """Light -> linear RGB (BT.709 primaries, multiples of SDR white), shape (..., 3). The colours are worked
+        """Light -> linear RGB (BT.709 primaries, multiples of SDR white), shape (..., 3). A colour of a Display P3
+        map that sRGB cannot show has a negative component. The colours are worked
         out in float64; dtype=np.float32 keeps them in half the memory, each rounded once (NumPy arrays only)."""
         table = self.table
         if table is None:

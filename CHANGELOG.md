@@ -11,10 +11,23 @@ registry. The version follows the profile draft the code implements: 0.3 impleme
 
 ### 2026-12-28
 
+- **Display P3 colour maps**, asked for with `gamut="p3"` in `udeep.mpl.imshow` and `hdr_view`. `fire-p3/1` and
+  `ice-p3/1` have the hues and lightness of `fire/3` and `ice/3` and, on average below white, about 17 % and 25 %
+  more chroma. Lightness still rises at every step, for normal vision and the three simulated deficiencies. sRGB
+  stays the default, no existing map changes, and the SDR figure keeps the sRGB map. The file states its gamut
+  (`udeep:ColourGamut`, profile 6.9) and the validator checks it. Nobody has tested whether the extra colour helps a
+  reader.
+- **A whole figure as a 16-bit PNG**: `udeep.mpl.savefig_hdr(fig, "figure.png")`. The images keep their exact 16-bit
+  colours, and everything else its SDR colour. A P3 figure is saved this way; a gain-map JPEG of one is refused, with
+  the reason. Before, a name ending in `.png` was given a JPEG.
+- **A device check for Display P3** (`docs/check/gamut/`): shapes that can be seen only where the wider colour is
+  shown, with a control that must stay plain and one that must show.
+- The golden vectors are 111 cases of 17 kinds, 68 of them in the JavaScript port: the eight P3 tables and a lookup
+  in each map were added.
 - **The home page and the README open with the record**, which works on every screen, and then the range above
   white. The simulated HDR panel is now the first picture, since the live HDR and SDR pair looks the same on an SDR
   screen; that pair is under "Ultra Deep Range". "Make a figure" is the first button.
-- **Pages that disagreed now agree.** The golden vectors are 101 cases of 17 kinds since the SHA3-256 digests of
+- **Pages that disagreed now agree.** The golden vectors were 101 cases of 17 kinds since the SHA3-256 digests of
   23 October, 58 of them in the JavaScript port; the profile (§10, listed in its Annex E), the README, the About
   and apps pages and the core's README gave older counts. The apps page said the core had no PNG writer, which it has. This file said each version had a
   release on GitHub; none has been published.

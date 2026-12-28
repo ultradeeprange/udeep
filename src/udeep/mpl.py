@@ -18,6 +18,9 @@ SDR white.
 
 The headroom is fixed when the image is made (`imshow(headroom=...)`): the mapping, the colours and the
 declaration all follow from it, so a file cannot be saved at another.
+
+A name that ends in .png gives a 16-bit PQ PNG instead, which also holds figures in the Display P3 gamut
+(imshow(gamut="p3")). Its images are not taken through an 8-bit render.
 """
 from __future__ import annotations
 
@@ -25,6 +28,7 @@ import base64
 import contextlib
 import dataclasses
 import html
+import importlib
 import io
 import tempfile
 import warnings
@@ -36,23 +40,32 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from PIL import Image
 
-from udeep.export import srgb_oetf
+from udeep.export import srgb_oetf, write_png_pq
 from udeep.gainmap import write_gainmap_jpeg
 from udeep.metadata import (
     Declaration,
     combined_digest,
     data_digests,
     data_steps,
+    data_steps_pq16,
     description,
     digest_pixels,
     read_metadata,
     rounding_to_noise,
+    to_xmp,
 )
 from udeep.metadata import caption as _caption
 from udeep.scale import CHUNK
 from udeep.view import hdr_view
 
+cm = importlib.import_module("udeep.cmap")           # the package also exports a function called cmap
 _ATTR = "_udeep_layers"
+INDEX_BITS = 24                                      # what one render's three 8-bit channels hold of a pixel's number
+
+
+_COVERED = ("nothing in this figure can be shown above white: its HDR images are translucent or covered, and a pixel is "
+            "lifted only where an image alone determines it (profile 6.11). Draw the image opaque and uncovered, or save "
+            "an ordinary figure with fig.savefig")
 
 
 class PrecisionWarning(UserWarning):
@@ -168,7 +181,7 @@ def _eotf(v):
 def imshow(ax, data, mode: str, knee, stretch: dict, headroom: float = 2.0, cmap: str = "fire",
            mask=None, unit: str | None = None, knee_rule: str | None = None, noise: tuple = ("unknown", None),
            proportional: bool = False, source: str | None = None, unit_code: str | None = None,
-           float32: bool = False, **imshow_kw):
+           float32: bool = False, gamut: str = "srgb", **imshow_kw):
     """Like ax.imshow, but for UDeep's two modes; returns the AxesImage.
 
     unit, knee_rule and noise are what the file will declare (profile section 8): the data's unit ("1" if it has
@@ -179,11 +192,14 @@ def imshow(ax, data, mode: str, knee, stretch: dict, headroom: float = 2.0, cmap
     the data can check it is the same. unit_code is the unit in machine-readable form (a UCUM code such as "K"),
     beside the text in `unit`. headroom is fixed here: savefig_hdr writes the file at this headroom and no other.
     float32=True keeps the image's two renderings in half the memory (udeep.view): for very large images. The
-    colours then differ from the default's by about one part in 10 million, so the default is float64."""
+    colours then differ from the default's by about one part in 10 million, so the default is float64.
+
+    gamut="p3" gives the HDR figure the Display P3 version of the map ("fire" becomes "fire-p3"). What matplotlib draws,
+    the SDR figure of record, keeps the sRGB map. Such a figure is saved as a PNG: savefig_hdr(fig, "figure.png")."""
     if proportional and stretch["kind"] != "linear":
         raise ValueError("a proportional mapping is a linear stretch from zero, with no offset")
     v = hdr_view(data, mode, knee=knee, stretch=stretch, headroom=headroom, cmap=cmap, mask=mask,
-                 proportional=proportional, float32=float32)
+                 proportional=proportional, float32=float32, gamut=gamut)
     img = ax.imshow(_encoded(v.sdr), **{"interpolation": "nearest", **imshow_kw})
     img._udeep = {"view": v}
     if knee is None:
@@ -198,7 +214,7 @@ def colorbar(img, ax, label: str = "", size: str = "4%", pad: float = 0.08, n: i
     """An HDR colour bar for an udeep image: data-unit ticks and the value rendered at SDR white."""
     v = img._udeep["view"]; m = v.mapping; head = m.reference_headroom
     t = np.linspace(0.0, 1.0, n)[::-1]                          # top of the bar = t 1
-    sdr = m.colours(m.light_at(t, 1.0))[:, None, :]
+    sdr = m.sdr.colours(m.light_at(t, 1.0))[:, None, :]
     hdr = m.colours(m.light_at(t))[:, None, :]
     cax = make_axes_locatable(ax).append_axes("right", size=size, pad=pad)
     bar = cax.imshow(srgb_oetf(sdr), aspect="auto", extent=(0, 1, 0, 1), interpolation="nearest")
@@ -287,8 +303,16 @@ def _headroom(fig, headroom: float | None = None) -> float:
     return heads[0]
 
 
-def declaration(fig, headroom: float | None = None) -> Declaration:
-    """What the figure declares about its data and mapping (profile section 8), for a gain-map JPEG.
+def _gamut(fig) -> str:
+    """The gamut of the figure's HDR images: Display P3 if any of them has a Display P3 map."""
+    maps = [layer.declare["mapping"].colour_map for layer in layers(fig) if layer.declare is not None]
+    wide = any(m != "grey" and cm.gamut_of(m.partition("/")[0]) == cm.DISPLAY_P3 for m in maps)
+    return cm.DISPLAY_P3 if wide else cm.SRGB
+
+
+def declaration(fig, headroom: float | None = None, png: bool | None = None) -> Declaration:
+    """What the figure declares about its data and mapping (profile section 8), for a gain-map JPEG or, with `png`,
+    for a 16-bit PNG. Left out, `png` is whether the figure has a Display P3 map, which only the PNG can hold.
 
     A file carries one declaration, so every udeep image in the figure must share one mapping. `headroom` need
     not be given; if it is, it must be the headroom the images were made at."""
@@ -305,7 +329,8 @@ def declaration(fig, headroom: float | None = None) -> Declaration:
         if not d[name]:
             raise ValueError(f"udeep.mpl.imshow needs {name}= so the file can declare it (or pass metadata=False)")
     m = d["mapping"]
-    steps = data_steps(m, scaled_by=head)
+    wide = _gamut(fig) == cm.DISPLAY_P3
+    steps = data_steps_pq16(m) if (wide if png is None else png) else data_steps(m, scaled_by=head)
     against_noise = rounding_to_noise(m, d["noise"], steps=steps)
     return Declaration(
         **dataclasses.asdict(m), data_unit=d["unit"], data_unit_code=d["unit_code"], noise_model=d["noise"][0],
@@ -315,17 +340,24 @@ def declaration(fig, headroom: float | None = None) -> Declaration:
         rounding_to_noise=None if against_noise is None else min(against_noise["worst"], 1e9),
         data_digest=_data_digest(ls), data_digest_sha3=_data_digest(ls, "sha3-256"),
         data_source="; ".join(dict.fromkeys(x.declare["source"] for x in ls if x.declare["source"])) or None,
-        record="rendering", preset=d["mode"])                  # an 8-bit gain-map JPEG is always a rendering (7.3.3)
+        # an 8-bit gain-map JPEG is always a rendering (7.3.3), and so is a figure: its pixels are not the data's own
+        record="rendering", preset=d["mode"], colour_gamut=cm.DISPLAY_P3 if wide else None)
 
-def caption(fig, headroom: float | None = None) -> str:
-    """A caption paragraph generated from the figure's declaration (profile 8.2). `headroom` is as for
-    `declaration`: it need not be given, and must be the images' own if it is."""
-    return _caption(declaration(fig, headroom))
+def caption(fig, headroom: float | None = None, png: bool | None = None) -> str:
+    """A caption paragraph generated from the figure's declaration (profile 8.2). `headroom` and `png` are as for
+    `declaration`: neither need be given, and `headroom` must be the images' own if it is."""
+    return _caption(declaration(fig, headroom, png))
 
 
 def savefig_hdr(fig, path, headroom: float | None = None, quality: int = 95, tight: bool = True,
                 pad_inches: float = 0.1, gain_quality: int = 100, metadata: bool = True) -> None:
-    """Write the figure as a gain-map JPEG: the ordinary figure, plus gain on the HDR images only.
+    """Write the figure as a gain-map JPEG: the ordinary figure, plus gain on the HDR images only. With a `path` that
+    ends in .png, write it as a 16-bit PQ PNG instead.
+
+    The PNG holds the images' colours to 16 bits, and is the only form for a figure made with gamut="p3". It has no
+    ordinary figure inside, so save that beside it with fig.savefig(..., bbox_inches="tight", pad_inches=pad_inches):
+    the PNG names it by its digest (profile 9.1.2). `quality` and `gain_quality` do not apply to it, and its images
+    must be drawn with interpolation "nearest", which is what udeep.mpl.imshow uses.
 
     The file carries the profile's declared metadata (unit, mapping, knee and its rule, precision) unless
     metadata=False; without it the file does not conform to the profile.
@@ -346,6 +378,11 @@ def savefig_hdr(fig, path, headroom: float | None = None, quality: int = 95, tig
     is grey."""
     from udeep import core
     head = _headroom(fig, headroom)
+    if Path(path).suffix.lower() == ".png":
+        return _save_png(fig, path, head, tight, pad_inches, metadata)
+    if _gamut(fig) == cm.DISPLAY_P3:
+        raise ValueError("this figure has a Display P3 colour map, which a gain-map JPEG cannot hold: its base is sRGB. "
+                         "Save it as a PNG, savefig_hdr(fig, 'figure.png'), or leave out gamut='p3'")
     raw_base, raw_scaled, raw_black, raw_white = _renders(fig, head, tight, pad_inches)
     extra = b""
     if metadata:
@@ -367,9 +404,7 @@ def savefig_hdr(fig, path, headroom: float | None = None, quality: int = 95, tig
         lifted = int(np.any(hdr > base, axis=-1).sum())
     if lifted == 0 and any(float(np.nanmax(layer.hdr)) > 1.0 + 1e-6 for layer in layers(fig)):
         # e.g. imshow(alpha=0.5), or an image wholly under something else: no pixel is the image's alone
-        raise ValueError("nothing in this figure can be shown above white: its HDR images are translucent or covered, "
-                         "and a pixel is lifted only where an image alone determines it (profile 6.11). Draw the "
-                         "image opaque and uncovered, or save an ordinary figure with fig.savefig")
+        raise ValueError(_COVERED)
     if base is None:
         with open(path, "wb") as file:
             file.write(data)
@@ -457,8 +492,73 @@ def _renders(fig, head: float, tight: bool, pad_inches: float) -> tuple:
 def _combined(raw_base, raw_scaled, raw_black, raw_white, head: float) -> tuple:
     """The fair SDR figure and the HDR figure from the four renders, as linear RGB in multiples of SDR white."""
     base, lifted = _LINEAR[raw_base], _LINEAR[raw_scaled] * head
-    image_only = (np.all(raw_black == 0, axis=-1, keepdims=True) & np.all(raw_white == 255, axis=-1, keepdims=True))
+    image_only = _image_only(raw_black, raw_white)[..., None]
     return base, np.where(image_only & (lifted > base * (1.0 + LIFT_TOLERANCE) + 1e-4), lifted, base)
+
+
+def _image_only(raw_black, raw_white) -> np.ndarray:
+    """The pixels that an HDR image alone makes: exactly black with the images black, exactly white with them white."""
+    return np.all(raw_black == 0, axis=-1) & np.all(raw_white == 255, axis=-1)
+
+
+def _numbered(ls) -> list:
+    """Every pixel of every layer numbered from 0, as the 8-bit images to draw in the layers' place: one render holds
+    INDEX_BITS bits of a number, so more than 2**24 pixels take a second."""
+    starts = np.cumsum([0, *(layer.hdr.shape[0] * layer.hdr.shape[1] for layer in ls)])
+    renders = []
+    for shift in range(0, max(int(starts[-1] - 1).bit_length(), 1), INDEX_BITS):
+        images = {}
+        for layer, start in zip(ls, starts):
+            part = (np.arange(layer.hdr.shape[0] * layer.hdr.shape[1], dtype=np.int64) + start) >> shift
+            images[id(layer)] = np.stack([(part >> s) & 255 for s in (16, 8, 0)], -1).astype(np.uint8).reshape(
+                *layer.hdr.shape[:2], 3)
+        renders.append((shift, images))
+    return renders
+
+
+def _png_figure(fig, tight: bool, pad_inches: float) -> tuple:
+    """The HDR figure for a 16-bit file, as linear light, and the SDR figure's 8-bit render. A pixel that an image
+    alone makes has that image's own colour, not one that went through an 8-bit render: the render says only which of
+    the image's pixels it is. Every other pixel is the SDR figure's (profile 6.11)."""
+    ls = layers(fig)
+    for layer in ls:
+        if layer.image.get_interpolation() not in ("nearest", "none"):
+            raise ValueError(f"interpolation {layer.image.get_interpolation()!r} mixes an image's pixels, and the PNG "
+                             "holds each at its own colour: draw the image with interpolation='nearest'")
+    shown = [layer.image.get_array() for layer in ls]
+    crop = _crop(fig, pad_inches) if tight else None
+    raw_base = _render(fig, tight, pad_inches, crop)
+    if crop is not None and raw_base.shape[:2] != (int(crop.height * fig.dpi), int(crop.width * fig.dpi)):
+        crop = None
+    try:
+        raw_black = _render_with(fig, ls, lambda layer: _flat(layer, 0.0), tight, pad_inches, crop)
+        raw_white = _render_with(fig, ls, lambda layer: _flat(layer, 1.0), tight, pad_inches, crop)
+        number = np.zeros(raw_base.shape[:2], dtype=np.int64)
+        for shift, images in _numbered(ls):
+            raw = _render_with(fig, ls, lambda layer, images=images: images[id(layer)], tight, pad_inches,
+                               crop).astype(np.int64)
+            number |= ((raw[..., 0] << 16) | (raw[..., 1] << 8) | raw[..., 2]) << shift
+    finally:
+        for layer, was in zip(ls, shown):
+            layer.image.set_data(was)
+    out, alone, start = _LINEAR[raw_base], _image_only(raw_black, raw_white), 0
+    for layer in ls:
+        colours = np.asarray(layer.hdr).reshape(-1, 3)
+        here = alone & (number >= start) & (number < start + len(colours))
+        own = colours[number[here] - start].astype(np.float64)
+        out[here] = np.where(np.isfinite(own).all(axis=-1, keepdims=True), own, out[here])     # no value: as in the SDR
+        start += len(colours)
+    return out, raw_base
+
+
+def _save_png(fig, path, head: float, tight: bool, pad_inches: float, metadata: bool) -> None:
+    """savefig_hdr for a path that ends in .png."""
+    hdr, raw_base = _png_figure(fig, tight, pad_inches)
+    if hdr.max() <= 1.0 + 1e-6 and any(float(np.nanmax(layer.hdr)) > 1.0 + 1e-6 for layer in layers(fig)):
+        raise ValueError(_COVERED)
+    xmp = to_xmp(dataclasses.replace(declaration(fig, head, png=True), sdr_digest=_sdr_digest(raw_base),
+                                     sdr_digest_sha3=_sdr_digest(raw_base, "sha3-256"))) if metadata else None
+    write_png_pq(hdr, path, xmp=xmp)
 
 
 def _compose(fig, head: float, tight: bool, pad_inches: float, with_codes: bool = False):
@@ -486,6 +586,12 @@ def validate(fig, path, tight: bool = True, pad_inches: float = 0.1, sdr=None):
     d = read_metadata(path)
     if d is None or not layers(fig):
         return _validate(path)
+    if Path(path).suffix.lower() == ".png":
+        both = ("sha256", "sha3-256")
+        base = None if sdr is not None else _render(fig, tight, pad_inches)
+        declared = [layer for layer in layers(fig) if layer.declare is not None]
+        return _validate(path, sdr=sdr, data_digest=[_data_digest(declared, a) for a in both] if declared else None,
+                         sdr_digest=None if base is None else [_sdr_digest(base, a) for a in both])
     expected = _compose(fig, d.reference_headroom, tight, pad_inches, with_codes=True)
     declared = [layer for layer in layers(fig) if layer.declare is not None]
     both = ("sha256", "sha3-256")
