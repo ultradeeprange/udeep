@@ -102,7 +102,7 @@
   <article>
     <p class="source">Rendered from <code>profile/udeep-figure-profile-v0.3.md</code>, the source of record. Earlier drafts are kept beside it.</p>
     <h1 id="udeep-figure-profile-draft-v03">UDeep Figure Profile — draft v0.3</h1>
-<p>Status: <strong>working draft</strong>, 2026-10-24. Not endorsed by any standards body. Editor: Mathew Newman
+<p>Status: <strong>working draft</strong>, 2026-12-28. Not endorsed by any standards body. Editor: Mathew Newman
 (ORCID 0000-0003-1784-3250). Reference implementation: <code>udeep</code> (Python), with a JavaScript port, a Rust core and
 golden test vectors (§10). Supersedes v0.2 (2026-09-27); changes from v0.2 are listed in Annex D, and changes made
 since the first v0.3 draft of 2026-10-06 in Annex E.</p>
@@ -821,8 +821,8 @@ read with Pillow, none of its 190 was above 1.05 × the headroom (the largest 1.
 read 1.048 ×. So a writer's check holds exactly only on the decoder it was made with. No viewer has been tested. From
 2026-10-11 the reference package writes and reads with the Rust core's decoder wherever that library is present, so
 that its own files are read by the decoder that checked them.</p>
-<p>The conformance suite is the reference implementation's golden vectors (<code>golden.json</code>, format 2): 98 cases of
-15 kinds. They cover the stages, the colour-map tables, mapping records run forwards and backwards, stored levels
+<p>The conformance suite is the reference implementation's golden vectors (<code>golden.json</code>, format 2): 101 cases of
+17 kinds. They cover the stages, the colour-map tables, mapping records run forwards and backwards, stored levels
 and the data criterion under each noise model for an 8-bit gain map and for a 16-bit PQ PNG, the mask rule, the digests, the metadata's serialised form, the
 generated caption and the ISO 21496-1 block's bytes. Every case states how closely a result must agree. Four
 classes are in use:</p>
@@ -852,20 +852,20 @@ classes are in use:</p>
 </tr>
 <tr>
 <td>exact</td>
-<td>text, bytes and yes-or-no results: the tables' digests, both digests of §8.6, the metadata text, the caption, the mask rule and the ISO 21496-1 block</td>
-<td>32</td>
+<td>text, bytes and yes-or-no results: the tables' digests, the digests of §8.6 by either hash, the metadata text, the caption, the mask rule and the ISO 21496-1 block</td>
+<td>35</td>
 </tr>
 </tbody>
 </table></div>
-<p>A case's own statement governs; this table reports what the file holds on 2026-10-21.</p>
+<p>A case's own statement governs; this table reports what the file holds on 2026-12-28.</p>
 <p><em>Added 2026-10-21.</em> The eight 16-bit cases (<code>levels_pq16</code>) use the grey forms of the mapping records, with white
 at 203 cd/m² (9.1.1), sampled finer than the levels so that the count is the file's levels. Grey keeps them to the
 PQ path itself: sixteen-bit codes are fine enough that a colour table read in other float32 arithmetic would move
 codes near a rounding tie. Each case was checked, when it was made, to keep every code under a relative change of
 10⁻¹² in the light.</p>
-<p>Implementations, on 2026-10-21. The Python reference generates the suite and reproduces all 98 cases. The
-JavaScript port reproduces 55: every case of the 11 kinds it implements. It does not compute stored levels and
-does not write the metadata or the caption. The Rust core implements all 15 kinds; it reproduces all 98 cases,
+<p>Implementations, on 2026-12-28. The Python reference generates the suite and reproduces all 101 cases. The
+JavaScript port reproduces 58: every case of the 13 kinds it implements. It does not compute stored levels and
+does not write the metadata or the caption. The Rust core implements all 17 kinds; it reproduces all 101 cases,
 and so does a WebAssembly build of the same core through its C interface and JavaScript binding. A Julia binding
 calls the Rust core and takes the mapping, digest and levels cases from the same file.</p>
 <p><em>Independent decoders, 2026-10-14.</em> Google's reference library for gain maps, libultrahdr (v2.0.2, commit
@@ -1342,6 +1342,9 @@ form needs about one bit more at the middle of the shoulder, because it spreads 
   as §16 already said, and the reference caption ends with the sentence that states them. The golden caption and
   XMP cases change with it, and three cases are added for the SHA3-256 digests. The clause also says that the
   digests stated cover both versions of a figure for a light and a dark page (8.7).</li>
+<li>2026-12-28 · <strong>The count of golden vectors corrected</strong> (§10): 101 cases of 17 kinds, which the suite has held since
+  the three SHA3-256 cases were added on 2026-10-23, 58 of them reproduced by the JavaScript port. The text still
+  gave the counts of 2026-10-21. No requirement, vector or file changes.</li>
 </ul>
 <h2 id="references">References</h2>
 <ul>

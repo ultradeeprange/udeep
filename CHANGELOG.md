@@ -15,8 +15,8 @@ registry. The version follows the profile draft the code implements: 0.3 impleme
   white. The simulated HDR panel is now the first picture, since the live HDR and SDR pair looks the same on an SDR
   screen; that pair is under "Ultra Deep Range". "Make a figure" is the first button.
 - **Pages that disagreed now agree.** The golden vectors are 101 cases of 17 kinds since the SHA3-256 digests of
-  23 October, 58 of them in the JavaScript port; the README, the About and apps pages and the core's README gave
-  older counts. The apps page said the core had no PNG writer, which it has. This file said each version had a
+  23 October, 58 of them in the JavaScript port; the profile (§10, listed in its Annex E), the README, the About
+  and apps pages and the core's README gave older counts. The apps page said the core had no PNG writer, which it has. This file said each version had a
   release on GitHub; none has been published.
 
 ### 2026-10-31
