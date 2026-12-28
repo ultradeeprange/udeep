@@ -4,11 +4,20 @@ What changed in the tools and the repository, newest first. Changes to what a fi
 the profile, and are listed with their dates in the profile itself: Annex D (from v0.2 to v0.3) and Annex E (since
 the first v0.3 draft) of [`profile/udeep-figure-profile-v0.3.md`](profile/udeep-figure-profile-v0.3.md).
 
-Versions are tagged in the repository, and each has a release on GitHub with its wheels and the core library
-for each platform. Nothing is on PyPI, crates.io or the Julia registry yet. The version follows the profile draft
-the code implements: 0.3 implements the v0.3 draft.
+Versions are tagged in the repository. Nothing has been released yet, on GitHub, PyPI, crates.io or the Julia
+registry. The version follows the profile draft the code implements: 0.3 implements the v0.3 draft.
 
 ## Unreleased
+
+### 2026-12-28
+
+- **The home page and the README open with the record**, which works on every screen, and then the range above
+  white. The simulated HDR panel is now the first picture, since the live HDR and SDR pair looks the same on an SDR
+  screen; that pair is under "Ultra Deep Range". "Make a figure" is the first button.
+- **Pages that disagreed now agree.** The golden vectors are 101 cases of 17 kinds since the SHA3-256 digests of
+  23 October, 58 of them in the JavaScript port; the README, the About and apps pages and the core's README gave
+  older counts. The apps page said the core had no PNG writer, which it has. This file said each version had a
+  release on GitHub; none has been published.
 
 ### 2026-10-31
 

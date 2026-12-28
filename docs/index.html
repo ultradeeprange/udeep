@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-yPY4fw5WRqjjlJaPRNi4T8hrThyrzEVfi+Ayy0/ZOV8=' 'sha256-7A2k4qsoV3UC3gC3oPsNfG3ft8wtgsw9tmK0EE8cxJo='; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>UDeep · Ultra Deep Range scientific figures</title>
-<meta name="description" content="Scientific figures that are the ordinary plot on every screen and show what lies above white on HDR displays. A draft profile and a Python reference implementation.">
+<meta name="description" content="Scientific figures that record inside the file how their data became light, so they can be checked against it. Ordinary on every screen, with more range on HDR ones. A draft standard and open tools.">
 <link rel="stylesheet" href="fonts/plex.css">
 <style>
   /* Dark first: a dim grading suite, so anything brighter than white reads as brighter. A light palette for
@@ -97,7 +97,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="UDeep">
 <meta property="og:title" content="UDeep · Ultra Deep Range scientific figures">
-<meta property="og:description" content="Scientific figures that are the ordinary plot on every screen and show what lies above white on HDR displays. A draft profile and a Python reference implementation.">
+<meta property="og:description" content="Scientific figures that record inside the file how their data became light, so they can be checked against it. Ordinary on every screen, with more range on HDR ones. A draft standard and open tools.">
 <meta property="og:url" content="https://ultradeeprange.github.io/udeep/">
 <meta property="og:image" content="https://ultradeeprange.github.io/udeep/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -147,31 +147,25 @@
 <div class="wrap hero">
   <div class="lede">
     <span class="badge">Draft profile v0.3 · research preview</span>
-    <h1>Turning data into light, on the record.</h1>
-    <p>A figure shows less than the data holds. Scientific data carries more range, and finer steps, than an 8-bit
-      figure can &mdash; and no figure file says how its data became brightness. UDeep, short for
-      <b>Ultra Deep Range</b>, is a draft standard and a set of tools for figures that <b>declare that mapping</b>,
-      keep it reversible, and remain the ordinary figure on every screen.</p>
-    <p><b>Range.</b> An ordinary figure stops at white. On an HDR display &mdash; most recent phones, and many
-      laptops &mdash; the values above the figure's white appear brighter than white, so one sees what would
-      otherwise be clipped.</p>
-    <p><b>Depth.</b> An 8-bit figure has 256 levels. Whether that suffices depends on the data: the file states how
-      large a step in the data one level is, set against the data's own uncertainty, so a reader can tell whether
-      it holds the measurement or only a picture of it.</p>
-    <p class="muted">The ordinary (SDR) version remains the figure of record. HDR adds to it and never replaces it.</p>
-    <div class="cta"><a class="btn" href="gallery/index.html">See real data</a><a class="btn ghost" href="profile/index.html">Read the profile</a><a class="btn ghost" href="check/pattern/index.html">Does my screen show HDR?</a><a class="btn ghost" href="questions/index.html">Questions a sceptic asks</a></div>
+    <h1>Figures that say how they were made.</h1>
+    <p>An ordinary figure file doesn't say which data value became white, or how the rest became brightness. A UDeep
+      figure does. It is an ordinary JPEG that opens anywhere, and inside it are the units, the mapping from data to
+      light and a digest of the data, so anyone who has the data can <b>check the figure against it</b>.</p>
+    <div class="cta"><a class="btn" href="make/index.html">Make a figure</a><a class="btn ghost" href="gallery/index.html">See real data</a><a class="btn ghost" href="check/pattern/index.html">Does my screen show HDR?</a><a class="btn ghost" href="questions/index.html">Questions a sceptic asks</a></div>
+    <p>The record works on every screen. On the 18 HDR figures on this site it adds under 1&nbsp;% to the file.</p>
+    <p>On an HDR screen the same file can also show values an ordinary figure clips at white. Whether that helps
+      people read figures <a href="about/index.html#study">hasn't been tested yet</a>.</p>
+    <p class="muted">UDeep, short for Ultra Deep Range, is a draft standard with open tools. The ordinary (SDR)
+      version stays the figure of record.</p>
   </div>
 
-  <figure class="demo" id="demo">
-    <div class="toggle" role="group" aria-label="Rendering">
-      <button type="button" data-img="demo-img" data-src="assets/extend_hdr.jpg" aria-pressed="true">HDR (gain map)</button>
-      <button type="button" data-img="demo-img" data-src="assets/extend_sdr.png" aria-pressed="false">SDR, clipped at white</button>
-    </div>
-    <div class="plate themed"><picture><source data-dark srcset="assets/extend_dark_hdr.jpg" media="(prefers-color-scheme: dark)"><img data-themed id="demo-img" src="assets/extend_hdr.jpg" width="988" height="765"
-      alt="Synthetic CT phantom in a soft-tissue window; the bone ring above the window's top is white in SDR and shows its internal texture in HDR."></picture></div>
-    <figcaption><b>Synthetic CT phantom, <i>Extend</i> mode.</b> SDR white is at 240 HU, the top of the standard
-      soft-tissue window, so the low-contrast lesions read as usual. The bone (to 1850 HU) is flat white in SDR;
-      on an HDR display its texture appears above white. On an SDR screen the two buttons look the same, by design.</figcaption>
+  <figure class="demo">
+    <div class="plate themed"><picture><source data-dark srcset="assets/intro_range_dark_sdr.png" media="(prefers-color-scheme: dark)"><img data-themed src="assets/intro_range_sdr.png" width="1350" height="705"
+      alt="Two panels of a synthetic CT phantom. Left, the ordinary figure: the bone ring is flat white. Right, a simulation of an HDR display, all four times dimmer: the bone ring shows its texture."></picture></div>
+    <figcaption><b>The same file on two kinds of screen.</b> Synthetic CT phantom. The ordinary figure places
+      240 HU at white, so the bone above it is flat. An HDR display shows the bone brighter than white, and its
+      texture returns. The right-hand panel only simulates this, by dimming everything fourfold.
+      <a href="#demo">See the file itself</a>.</figcaption>
   </figure>
 </div>
 
@@ -179,13 +173,17 @@
   <p class="eyebrow">What the name means</p>
   <h2>Ultra Deep Range: more range, and more depth.</h2>
   <div class="pair">
-    <figure class="demo">
-      <div class="plate themed"><picture><source data-dark srcset="assets/intro_range_dark_sdr.png" media="(prefers-color-scheme: dark)"><img data-themed src="assets/intro_range_sdr.png" width="1350" height="705"
-        alt="Two panels of a synthetic CT phantom. Left, the ordinary figure: the bone ring is flat white. Right, a simulation of an HDR display, all four times dimmer: the bone ring shows its texture."></picture></div>
-      <figcaption><b>Range.</b> Synthetic CT phantom. The ordinary figure places 240 HU at white, so the bone above
-        it is flat. An HDR display shows the same file with the bone brighter than white, and its texture returns.
-        The right-hand panel only simulates this, by dimming everything fourfold; the file itself is the figure at
-        the top of this page.</figcaption>
+    <figure class="demo" id="demo">
+      <div class="toggle" role="group" aria-label="Rendering">
+        <button type="button" data-img="demo-img" data-src="assets/extend_hdr.jpg" aria-pressed="true">HDR (gain map)</button>
+        <button type="button" data-img="demo-img" data-src="assets/extend_sdr.png" aria-pressed="false">SDR, clipped at white</button>
+      </div>
+      <div class="plate themed"><picture><source data-dark srcset="assets/extend_dark_hdr.jpg" media="(prefers-color-scheme: dark)"><img data-themed id="demo-img" src="assets/extend_hdr.jpg" width="988" height="765"
+        alt="Synthetic CT phantom in a soft-tissue window; the bone ring above the window's top is white in SDR and shows its internal texture in HDR."></picture></div>
+      <figcaption><b>Range.</b> The file itself, a synthetic CT phantom in <i>Extend</i> mode. SDR white is at
+        240 HU, the top of the standard soft-tissue window, so the low-contrast lesions read as usual. The bone (to
+        1850 HU) is flat white in SDR; on an HDR display its texture appears above white. On an SDR screen the two
+        buttons look the same, by design.</figcaption>
     </figure>
     <figure class="demo">
       <div class="plate themed"><picture><source data-dark srcset="assets/intro_depth_dark_sdr.png" media="(prefers-color-scheme: dark)"><img data-themed src="assets/intro_depth_sdr.png" width="1350" height="705"
