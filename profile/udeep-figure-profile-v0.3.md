@@ -1,6 +1,6 @@
 # UDeep Figure Profile — draft v0.3
 
-Status: **working draft**, 2026-10-24. Not endorsed by any standards body. Editor: Mathew Newman
+Status: **working draft**, 2026-12-28. Not endorsed by any standards body. Editor: Mathew Newman
 (ORCID 0000-0003-1784-3250). Reference implementation: `udeep` (Python), with a JavaScript port, a Rust core and
 golden test vectors (§10). Supersedes v0.2 (2026-09-27); changes from v0.2 are listed in Annex D, and changes made
 since the first v0.3 draft of 2026-10-06 in Annex E.
@@ -154,20 +154,31 @@ Perception enters only at layer 4. No requirement in layers 1 to 3 is based on h
     the one its data was mapped at. To change the headroom, the data is mapped again.
 - 6.8 **The SDR rendering.** Every figure MUST have a fair SDR rendering. Below the knee it is identical to the
   HDR rendering; above it, values are clipped at SDR white. All conclusions drawn from the figure MUST be
-  supported by the SDR rendering alone. In publication it is the figure of record.
+  supported by the SDR rendering alone. In publication it is the figure of record. *Added 2026-12-28:* where the
+  HDR rendering uses a Display P3 map (6.9), the SDR rendering uses the sRGB map it is made from. The two then have the
+  same light below the knee and differ in how saturated a colour is.
 - 6.9 **Colour.** HDR deliveries SHOULD use BT.2020 primaries. A colour map used for a data-referred figure
   MUST have strictly increasing lightness, so that the mapping stays invertible. *Stated 2026-10-10:* lightness is
   Jz of Jzazbz, compared from each node of the map's table to the next; a registered map MUST also rise so under
   simulated protanopia, deuteranopia and tritanopia (Machado et al. 2009, full severity), so that order can be
   read from lightness alone by a viewer with any of them.
+  - **Display P3.** *Added 2026-12-28.* A colour map MAY hold colours outside sRGB, within Display P3 (SMPTE EG 432-1
+    primaries with a D65 white) and BT.2020. A file whose map does MUST declare `udeep:ColourGamut` as `display-p3`; a
+    file that does not declare it has no colour outside sRGB. Colour outside sRGB MUST NOT carry meaning that lightness
+    does not. Such a figure is delivered as a PQ image. A gain-map JPEG on an sRGB base MUST NOT declare it. Whether
+    the wider gamut helps a reader has not been tested, and a screen shows it only if its panel and its software do
+    (Annex A applies to a claim that one does).
 - 6.10 **A colour map is a table.** *Added 2026-10-08.* A map from light to colour is defined by a table of two
   segments, light 0 to 1 and 1 to the reference headroom, each of N evenly spaced nodes holding linear RGB
   (BT.709 primaries, multiples of diffuse white). Colours between nodes are linear interpolations in linear light.
   The table is the definition: every implementation that interpolates the same numbers gets the same colours.
+  *Added 2026-12-28.* A colour outside sRGB has a negative component in these primaries. A reader MUST keep it through
+  the interpolation and MUST NOT clip it before converting to the primaries it writes or shows.
   - **Registered maps** are named `name/version` and are published as tables of 4,097 nodes per segment for the
     reference headrooms 2, 4, 8 and 16. Below white a registered map does not depend on the headroom. A version,
     once published, is never changed and never withdrawn: a correction is a new version. Registered today:
     `fire/1`, `ice/1`, `fire/2`, `ice/2`, `fire/3` and `ice/3`; version 3 is the one to use (§10, point 10).
+    *Added 2026-12-28:* `fire-p3/1` and `ice-p3/1`, the Display P3 versions of `fire/3` and `ice/3` (6.8, 6.9).
   - *Added 2026-10-11.* An implementation MUST take a registered map from its published table, and MUST NOT
     compute it afresh. The program that made the tables does not give the same numbers on every machine: its
     results depend on which processor-specific routines its numerical libraries choose. Where a version-2 map
@@ -276,8 +287,9 @@ the mapped light. Rounding adds error with standard deviation Δx_q / √12.
   | `udeep:SdrDigestSha3` | Text | optional, and only with `SdrDigest`: the SDR figure's bytes digested with SHA3-256 (8.6). *Added 2026-10-22.* |
   | `udeep:ColourMap` | Text | the map from light to colour (§6.10): `grey`, or a registered map as `name/version` (for example `fire/2`). *Added 2026-10-07; versioned 2026-10-08.* |
   | `udeep:ColourMapTable` | Text | required unless the map is `grey` or a registered map at a registered headroom: the table itself, as the node count, `;`, then base64 of the two segments' numbers (little-endian float32, row by row). *Added 2026-10-08.* |
+  | `udeep:ColourGamut` | Text | required where the colour map holds colours outside sRGB, and absent otherwise: `display-p3` (§6.9). *Added 2026-12-28.* |
 
-  `NoiseParameter`, `DerivedMask`, `ColourMapTable` and `SdrDigest` are required in the cases their rows state.
+  `NoiseParameter`, `DerivedMask`, `ColourMapTable`, `SdrDigest` and `ColourGamut` are required in the cases their rows state.
   `Preset`, `RoundingToNoise`, `DataDigest`, `DataDigestSha3`, `SdrDigestSha3`, `DataSource` and `DataUnitCode`
   are optional. Every other property
   MUST be present, including one whose value is zero or the usual one (`Masked`, `DerivedMasked`, `StretchOffset`,
@@ -313,7 +325,8 @@ the mapped light. Rounding adds error with standard deviation Δx_q / √12.
   range, the knee and its position, the form above the knee, a proportional mapping's end point, a number that is
   not finite); `MaxDataStep` or `NoiseParameter` is not a finite number greater than zero; `RoundingToNoise` is
   negative or not finite; `Masked` or `DerivedMasked` is negative; `DerivedMasked` is above zero and no
-  `DerivedMask` is named; `DataDigestSha3` or `SdrDigestSha3` is declared without `DataDigest` or `SdrDigest`; or `Record` is `data-record` with an `unknown` noise model. A reader MUST refuse a
+  `DerivedMask` is named; `DataDigestSha3` or `SdrDigestSha3` is declared without `DataDigest` or `SdrDigest`; `ColourGamut` is anything but
+  `display-p3`, or is not the gamut of the registered map declared; or `Record` is `data-record` with an `unknown` noise model. A reader MUST refuse a
   packet that contains a document-type or entity declaration (`<!DOCTYPE`, `<!ENTITY`).
 
 - 8.6 **The digests.** *Defined in full 2026-10-08.* `DataDigest` and `SdrDigest` are each SHA-256 (FIPS 180-4)
@@ -513,8 +526,8 @@ read 1.048 ×. So a writer's check holds exactly only on the decoder it was made
 2026-10-11 the reference package writes and reads with the Rust core's decoder wherever that library is present, so
 that its own files are read by the decoder that checked them.
 
-The conformance suite is the reference implementation's golden vectors (`golden.json`, format 2): 98 cases of
-15 kinds. They cover the stages, the colour-map tables, mapping records run forwards and backwards, stored levels
+The conformance suite is the reference implementation's golden vectors (`golden.json`, format 2): 111 cases of
+17 kinds. They cover the stages, the colour-map tables, mapping records run forwards and backwards, stored levels
 and the data criterion under each noise model for an 8-bit gain map and for a 16-bit PQ PNG, the mask rule, the digests, the metadata's serialised form, the
 generated caption and the ISO 21496-1 block's bytes. Every case states how closely a result must agree. Four
 classes are in use:
@@ -522,11 +535,11 @@ classes are in use:
 | Agreement | Used for | Cases |
 |---|---|---|
 | 10⁻¹², relative and absolute | float64 arithmetic: the scale, the tone curve, the PQ and sRGB encodings, and mapping records with the `grey` map | 19 |
-| 2 × 10⁻⁶, relative and absolute | anything through a float32 colour-map table: the map lookups, and mapping records with a colour map | 7 |
+| 2 × 10⁻⁶, relative and absolute | anything through a float32 colour-map table: the map lookups, and mapping records with a colour map | 9 |
 | 10⁻⁹, relative and absolute | stored levels and the data criterion, which are found by sampling the declared range; whether the criterion is met is compared exactly | 40 |
-| exact | text, bytes and yes-or-no results: the tables' digests, both digests of §8.6, the metadata text, the caption, the mask rule and the ISO 21496-1 block | 32 |
+| exact | text, bytes and yes-or-no results: the tables' digests, the digests of §8.6 by either hash, the metadata text, the caption, the mask rule and the ISO 21496-1 block | 43 |
 
-A case's own statement governs; this table reports what the file holds on 2026-10-21.
+A case's own statement governs; this table reports what the file holds on 2026-12-28.
 
 *Added 2026-10-21.* The eight 16-bit cases (`levels_pq16`) use the grey forms of the mapping records, with white
 at 203 cd/m² (9.1.1), sampled finer than the levels so that the count is the file's levels. Grey keeps them to the
@@ -534,9 +547,9 @@ PQ path itself: sixteen-bit codes are fine enough that a colour table read in ot
 codes near a rounding tie. Each case was checked, when it was made, to keep every code under a relative change of
 10⁻¹² in the light.
 
-Implementations, on 2026-10-21. The Python reference generates the suite and reproduces all 98 cases. The
-JavaScript port reproduces 55: every case of the 11 kinds it implements. It does not compute stored levels and
-does not write the metadata or the caption. The Rust core implements all 15 kinds; it reproduces all 98 cases,
+Implementations, on 2026-12-28. The Python reference generates the suite and reproduces all 111 cases. The
+JavaScript port reproduces 68: every case of the 13 kinds it implements. It does not compute stored levels and
+does not write the metadata or the caption. The Rust core implements all 17 kinds; it reproduces all 111 cases,
 and so does a WebAssembly build of the same core through its C interface and JavaScript binding. A Julia binding
 calls the Rust core and takes the mapping, digest and levels cases from the same file.
 
@@ -596,7 +609,8 @@ Open issues:
    19.5 HU wide: rounding is 0.94 of the noise at its worst, and over the limit across 92 % of the range.
    *Added 2026-10-14.* For a 16-bit PQ PNG it works out the stored levels (`udeep.metadata.data_steps_pq16`),
    but does not yet compose the declaration itself: the caller does, as the repository's worked example
-   `examples/detector_record.py` shows. It reads such a file back as data (`udeep.read_png_data`), whatever its
+   `examples/detector_record.py` shows. *Added 2026-12-28:* for a matplotlib figure saved as a PNG it does
+   (`udeep.mpl.savefig_hdr`), and declares it a rendering. It reads such a file back as data (`udeep.read_png_data`), whatever its
    colour map. *Added 2026-10-21.* So does the Rust core (`udeep_png_pq_values`), and through it the Julia package
    and the WebAssembly binding. Until that date the reference's reader gave no value for data in the lowest levels
    of a range, which near black are narrower than its sampling, and with a colour map it read a colour held
@@ -912,6 +926,13 @@ Each line is one normative addition or change, with the date it was made.
   as §16 already said, and the reference caption ends with the sentence that states them. The golden caption and
   XMP cases change with it, and three cases are added for the SHA3-256 digests. The clause also says that the
   digests stated cover both versions of a figure for a light and a dark page (8.7).
+- 2026-12-28 · **The count of golden vectors corrected** (§10): 101 cases of 17 kinds, which the suite has held since
+  the three SHA3-256 cases were added on 2026-10-23, 58 of them reproduced by the JavaScript port. The text still
+  gave the counts of 2026-10-21. No requirement, vector or file changes.
+- 2026-12-28 · **Display P3 colour maps** (6.8, 6.9, 6.10, 8.1, 8.5): a map may hold colours outside sRGB, within
+  Display P3; `fire-p3/1` and `ice-p3/1` are registered; `ColourGamut` states it and is required then; the SDR figure
+  of record keeps the sRGB map; and a gain-map JPEG on an sRGB base cannot carry one. No file made before is
+  affected. The golden vectors gain ten cases, 111 in all: the eight tables, and a lookup in each map.
 
 ## References
 

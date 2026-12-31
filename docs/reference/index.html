@@ -114,7 +114,7 @@
   <article>
     <h1>Reference</h1>
     <p class="source">Written from the docstrings in <code>src/udeep/</code> by <code>tools/build_reference_page.py</code>:
-      117 public functions and classes in 18 Python modules, and the 38 names the Julia
+      123 public functions and classes in 18 Python modules, and the 38 names the Julia
       package exports, from <code>julia/UDeepCore/src/</code>. The profile says what a figure file means; this page
       says what the code offers.</p>
     <h2 id="udeep">udeep</h2>
@@ -139,6 +139,8 @@ under it. The HDR render goes through 8-bit Agg, so gain above white is quantise
 SDR white.</p>
 <p>The headroom is fixed when the image is made (<code>imshow(headroom=...)</code>): the mapping, the colours and the
 declaration all follow from it, so a file cannot be saved at another.</p>
+<p>A name that ends in .png gives a 16-bit PQ PNG instead, which also holds figures in the Display P3 gamut
+(imshow(gamut=&quot;p3&quot;)). Its images are not taken through an 8-bit render.</p>
 <h3 id="mpl.PrecisionWarning"><span class="kind">class</span>PrecisionWarning</h3>
 <p>The file&#x27;s levels are too coarse for the data&#x27;s stated uncertainty (profile 7.2.1).</p>
 <h3 id="mpl.theme"><span class="kind">function</span>theme</h3>
@@ -175,6 +177,7 @@ figure was cleared, is dropped from the figure&#x27;s list: its data is no longe
     source: str | None = None,
     unit_code: str | None = None,
     float32: bool = False,
+    gamut: str = &#x27;srgb&#x27;,
     **imshow_kw,
 )</pre>
 <p>Like ax.imshow, but for UDeep&#x27;s two modes; returns the AxesImage.</p>
@@ -187,18 +190,21 @@ the data can check it is the same. unit_code is the unit in machine-readable for
 beside the text in <code>unit</code>. headroom is fixed here: savefig_hdr writes the file at this headroom and no other.
 float32=True keeps the image&#x27;s two renderings in half the memory (udeep.view): for very large images. The
 colours then differ from the default&#x27;s by about one part in 10 million, so the default is float64.</p>
+<p>gamut=&quot;p3&quot; gives the HDR figure the Display P3 version of the map (&quot;fire&quot; becomes &quot;fire-p3&quot;). What matplotlib draws,
+the SDR figure of record, keeps the sRGB map. Such a figure is saved as a PNG: savefig_hdr(fig, &quot;figure.png&quot;).</p>
 <h3 id="mpl.colorbar"><span class="kind">function</span>colorbar</h3>
 <pre class="sig">colorbar(img, ax, label: str=&#x27;&#x27;, size: str=&#x27;4%&#x27;, pad: float=0.08, n: int=256)</pre>
 <p>An HDR colour bar for an udeep image: data-unit ticks and the value rendered at SDR white.</p>
 <h3 id="mpl.declaration"><span class="kind">function</span>declaration</h3>
-<pre class="sig">declaration(fig, headroom: float | None=None) -&gt; Declaration</pre>
-<p>What the figure declares about its data and mapping (profile section 8), for a gain-map JPEG.</p>
+<pre class="sig">declaration(fig, headroom: float | None=None, png: bool | None=None) -&gt; Declaration</pre>
+<p>What the figure declares about its data and mapping (profile section 8), for a gain-map JPEG or, with <code>png</code>,
+for a 16-bit PNG. Left out, <code>png</code> is whether the figure has a Display P3 map, which only the PNG can hold.</p>
 <p>A file carries one declaration, so every udeep image in the figure must share one mapping. <code>headroom</code> need
 not be given; if it is, it must be the headroom the images were made at.</p>
 <h3 id="mpl.caption"><span class="kind">function</span>caption</h3>
-<pre class="sig">caption(fig, headroom: float | None=None) -&gt; str</pre>
-<p>A caption paragraph generated from the figure&#x27;s declaration (profile 8.2). <code>headroom</code> is as for
-<code>declaration</code>: it need not be given, and must be the images&#x27; own if it is.</p>
+<pre class="sig">caption(fig, headroom: float | None=None, png: bool | None=None) -&gt; str</pre>
+<p>A caption paragraph generated from the figure&#x27;s declaration (profile 8.2). <code>headroom</code> and <code>png</code> are as for
+<code>declaration</code>: neither need be given, and <code>headroom</code> must be the images&#x27; own if it is.</p>
 <h3 id="mpl.savefig_hdr"><span class="kind">function</span>savefig_hdr</h3>
 <pre class="sig">savefig_hdr(
     fig,
@@ -210,7 +216,12 @@ not be given; if it is, it must be the headroom the images were made at.</p>
     gain_quality: int = 100,
     metadata: bool = True,
 ) -&gt; None</pre>
-<p>Write the figure as a gain-map JPEG: the ordinary figure, plus gain on the HDR images only.</p>
+<p>Write the figure as a gain-map JPEG: the ordinary figure, plus gain on the HDR images only. With a <code>path</code> that
+ends in .png, write it as a 16-bit PQ PNG instead.</p>
+<p>The PNG holds the images&#x27; colours to 16 bits, and is the only form for a figure made with gamut=&quot;p3&quot;. It has no
+ordinary figure inside, so save that beside it with fig.savefig(..., bbox_inches=&quot;tight&quot;, pad_inches=pad_inches):
+the PNG names it by its digest (profile 9.1.2). <code>quality</code> and <code>gain_quality</code> do not apply to it, and its images
+must be drawn with interpolation &quot;nearest&quot;, which is what udeep.mpl.imshow uses.</p>
 <p>The file carries the profile&#x27;s declared metadata (unit, mapping, knee and its rule, precision) unless
 metadata=False; without it the file does not conform to the profile.</p>
 <p>The file&#x27;s headroom is the one the images were made at (udeep.mpl.imshow&#x27;s headroom=). <code>headroom</code> need not
@@ -295,6 +306,7 @@ should be told, in words.</p>
     mask=None,
     proportional: bool = False,
     float32: bool = False,
+    gamut: str = &#x27;srgb&#x27;,
 ) -&gt; HdrView</pre>
 <p>The fair SDR plot and the HDR plot of <code>data</code>, under one of the two presets.</p>
 <p><code>mode</code> is &quot;highlight&quot; or &quot;extend&quot;. <code>knee</code> is the data value shown at SDR white, in data units; None takes a
@@ -305,6 +317,8 @@ multiples of SDR white, and <code>cmap</code> &quot;grey&quot; or a colour map&#
 Mapping.from_stretch takes them, as it does <code>proportional</code>.</p>
 <p><code>mask</code> is true at the pixels that must never be lifted (saturated, clipped, invalid): they are held at their
 SDR light. <code>float32=True</code> keeps the renderings in half the memory.</p>
+<p><code>gamut=&quot;p3&quot;</code> draws the HDR rendering with the Display P3 version of the map (&quot;fire&quot; becomes &quot;fire-p3&quot;), whose
+colours outside sRGB have a negative component. The light is the same, and the SDR rendering keeps the sRGB map.</p>
 <p>ValueError for a mode that is not one of the two, and for a mapping that Mapping refuses.</p>
 <h2 id="mapping">udeep.mapping</h2>
 <p class="where"><a href="https://github.com/ultradeeprange/udeep/blob/main/src/udeep/mapping.py">src/udeep/mapping.py</a></p>
@@ -339,6 +353,10 @@ pass.</p>
 The name alone (&quot;fire&quot;) is the map&#x27;s current version; with a version (&quot;fire/1&quot;) it is that one, for
 reproducing an older figure. A map at a headroom it is not registered for gets its table attached, so the
 record stays complete.</p>
+<h4 id="mapping.Mapping.sdr">sdr <span class="kind">property</span></h4>
+<pre class="sig">sdr</pre>
+<p>The record whose colours the SDR figure of record is drawn with. It is this one, unless the colour map is
+a Display P3 one: then it is the same mapping with the sRGB map that one is made from (profile 6.8).</p>
 <h4 id="mapping.Mapping.kind">kind <span class="kind">property</span></h4>
 <pre class="sig">kind</pre>
 <p>The scale the positions are worked out on: the stretch, with a proportional mapping counted as linear.</p>
@@ -360,7 +378,8 @@ secant from the knee to the top: 1 is the reference form (profile 6.7).</p>
 <p>Data values -&gt; light, in multiples of SDR white: the declared mapping (profile section 6).</p>
 <h4 id="mapping.Mapping.colours">colours <span class="kind">method</span></h4>
 <pre class="sig">colours(self, y, dtype=np.float64)</pre>
-<p>Light -&gt; linear RGB (BT.709 primaries, multiples of SDR white), shape (..., 3). The colours are worked
+<p>Light -&gt; linear RGB (BT.709 primaries, multiples of SDR white), shape (..., 3). A colour of a Display P3
+map that sRGB cannot show has a negative component. The colours are worked
 out in float64; dtype=np.float32 keeps them in half the memory, each rounded once (NumPy arrays only).</p>
 <h4 id="mapping.Mapping.table">table <span class="kind">property</span></h4>
 <pre class="sig">table</pre>
@@ -403,8 +422,32 @@ the edge of the gamut it leaves the small remainder of the arithmetic, a few hun
 remainder depends on which processor-specific routines NumPy and OpenBLAS choose: the generator did not give the
 same table on every machine (project/performance-scope.md, 4g). With the remainders removed it does, so a version-3
 table can be checked by making it again. No colour moves by more than FLOOR.</p>
+<p>The Display P3 maps, &quot;fire-p3&quot; and &quot;ice-p3&quot;, have the hues and lightness of version 3 and ask for 1.2 times its
+chroma (at the last node of ice only 1.03 times, or blue would meet the gamut&#x27;s ceiling just below white and jump
+where that lifts just above it), limited to what Display P3 can show instead of sRGB (and to BT.2020, which the PQ file holds). Their tables
+have the same form, BT.709 primaries included: a colour outside sRGB has a NEGATIVE component there, which every
+lookup and the PQ writer carry through. They are numbered on their own (WIDE_VERSION). The SDR figure is always
+drawn with the sRGB map each is made from (sdr_counterpart). See project/p3-colour-maps.md.</p>
+<h3 id="cmap.current_version"><span class="kind">function</span>current_version</h3>
+<pre class="sig">current_version(name: str) -&gt; int</pre>
+<p>The version of a map that new figures use.</p>
+<h3 id="cmap.gamut_of"><span class="kind">function</span>gamut_of</h3>
+<pre class="sig">gamut_of(name: str) -&gt; str</pre>
+<p>The gamut a registered map is limited to: &quot;srgb&quot; or &quot;display-p3&quot;.</p>
+<h3 id="cmap.widened"><span class="kind">function</span>widened</h3>
+<pre class="sig">widened(cmap: str, gamut: str) -&gt; str</pre>
+<p>The map to draw with when <code>cmap</code> is asked for in <code>gamut</code> (&quot;srgb&quot; or &quot;p3&quot;): with &quot;p3&quot;, the Display P3 map
+made from it. A map that is a P3 one already is itself. ValueError where there is none.</p>
+<h3 id="cmap.sdr_counterpart"><span class="kind">function</span>sdr_counterpart</h3>
+<pre class="sig">sdr_counterpart(cmap: str) -&gt; str</pre>
+<p>The map, as name/version, that the SDR figure of record is drawn with: the sRGB map that a Display P3 one is
+made from, and any other map itself.</p>
+<h3 id="cmap.outside"><span class="kind">function</span>outside</h3>
+<pre class="sig">outside(table: Table, gamut: str) -&gt; float</pre>
+<p>How far the table&#x27;s colours stand outside a gamut at worst, as a share of the headroom: 0 or less is inside.
+(Only what is below zero in the gamut&#x27;s own primaries: the headroom limits the rest.)</p>
 <h3 id="cmap.search"><span class="kind">function</span>search</h3>
-<pre class="sig">search(y, name: str=&#x27;fire&#x27;, headroom: float=4.0, version: int=VERSION) -&gt; np.ndarray</pre>
+<pre class="sig">search(y, name: str=&#x27;fire&#x27;, headroom: float=4.0, version: int | None=None) -&gt; np.ndarray</pre>
 <p>The generator: the exact colour for each y, by a per-value search. Slow; tables are made from it.</p>
 <h3 id="cmap.Table"><span class="kind">class</span>Table</h3>
 <p>A colour map as data: <code>below</code> covers light 0..1, <code>above</code> covers 1..headroom; each is nodes x 3, float32.</p>
@@ -428,16 +471,16 @@ records for each, and what a shipped table is checked against when it is read.</
 <p>The table that <code>to_text</code> wrote, read back from a file that carries it.</p>
 </div>
 <h3 id="cmap.identifier"><span class="kind">function</span>identifier</h3>
-<pre class="sig">identifier(name: str, version: int=VERSION) -&gt; str</pre>
+<pre class="sig">identifier(name: str, version: int | None=None) -&gt; str</pre>
 <p>How a file names a map: the name and the version of its definition, such as &quot;fire/3&quot;.</p>
 <h3 id="cmap.parse"><span class="kind">function</span>parse</h3>
 <pre class="sig">parse(text: str) -&gt; tuple[str, int] | None</pre>
 <p>The (name, version) a file&#x27;s map name stands for, or None if it is not a registered map.</p>
 <h3 id="cmap.generate"><span class="kind">function</span>generate</h3>
-<pre class="sig">generate(name: str, headroom: float, nodes: int=NODES, version: int=VERSION) -&gt; Table</pre>
+<pre class="sig">generate(name: str, headroom: float, nodes: int=NODES, version: int | None=None) -&gt; Table</pre>
 <p>Build a table from the generator. For headroom 1 there is nothing above white: that segment is flat.</p>
 <h3 id="cmap.table"><span class="kind">function</span>table</h3>
-<pre class="sig">table(name: str, headroom: float, version: int=VERSION) -&gt; Table</pre>
+<pre class="sig">table(name: str, headroom: float, version: int | None=None) -&gt; Table</pre>
 <p>The table for a map at a reference headroom: the shipped one for a registered headroom, otherwise one built
 now at EMBED_NODES nodes, which the file must then carry. Headroom 1 (an SDR figure) uses the lower segment
 of a shipped table.</p>
@@ -446,7 +489,7 @@ of a shipped table.</p>
 <p>Whether a table is shipped for this reference headroom: 2, 4, 8 or 16, and 1 (an SDR figure, which uses the
 lower segment of a shipped table). At any other headroom a file must carry its table.</p>
 <h3 id="cmap.cmap"><span class="kind">function</span>cmap</h3>
-<pre class="sig">cmap(y, name: str=&#x27;fire&#x27;, headroom: float=4.0, version: int=VERSION) -&gt; np.ndarray</pre>
+<pre class="sig">cmap(y, name: str=&#x27;fire&#x27;, headroom: float=4.0, version: int | None=None) -&gt; np.ndarray</pre>
 <p>Colours for light y, from the map&#x27;s table: linear RGB in multiples of SDR white, float64.</p>
 <h2 id="gainmap">udeep.gainmap</h2>
 <p class="where"><a href="https://github.com/ultradeeprange/udeep/blob/main/src/udeep/gainmap.py">src/udeep/gainmap.py</a></p>
@@ -979,6 +1022,10 @@ Jzazbz takes CIE XYZ in absolute cd/m^2: Safdar et al., Opt. Express 25(13), 151
 <pre class="sig">xyz_to_srgb(xyz) -&gt; np.ndarray</pre>
 <p>CIE XYZ -&gt; linear sRGB (BT.709 primaries, D65 white): the inverse of srgb_to_xyz. Nothing is clipped, so a
 colour outside the gamut comes back with a component below zero.</p>
+<h3 id="color.srgb_to_p3"><span class="kind">function</span>srgb_to_p3</h3>
+<pre class="sig">srgb_to_p3(rgb) -&gt; np.ndarray</pre>
+<p>Linear sRGB (BT.709 primaries) -&gt; linear light in Display P3 primaries. A P3 colour outside sRGB has a
+negative component on the way in and none on the way out.</p>
 <h3 id="color.srgb_to_bt2020"><span class="kind">function</span>srgb_to_bt2020</h3>
 <pre class="sig">srgb_to_bt2020(rgb) -&gt; np.ndarray</pre>
 <p>Linear sRGB (BT.709 primaries) -&gt; linear RGB with BT.2020 primaries (ITU-R BT.2087), in the same unit.</p>

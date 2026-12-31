@@ -4,13 +4,15 @@
 
 [![tests](https://github.com/ultradeeprange/udeep/actions/workflows/tests.yml/badge.svg)](https://github.com/ultradeeprange/udeep/actions/workflows/tests.yml) [![coverage](https://codecov.io/gh/ultradeeprange/udeep/graph/badge.svg)](https://codecov.io/gh/ultradeeprange/udeep) [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/ultradeeprange/udeep/badge)](https://scorecard.dev/viewer/?uri=github.com/ultradeeprange/udeep)
 
-**Ultra Deep Range scientific figures: more range, more levels, and a record of how data became light.**
+**Scientific figures that say how they were made: the record of how data became light is in the file.**
 
-An ordinary figure discards data. It holds 256 levels and stops at white, whilst the measurement behind it
-would usually hold more of both: values well above whatever was placed at white, and steps finer than a single
-level. UDeep is a draft standard, and a set of tools, for figures that keep what they can of this and state in
-the file how the data became brightness.
+An ordinary figure file doesn't say which data value became white, or how the rest became brightness. It also
+discards data: it holds 256 levels and stops at white, whilst the measurement behind it would usually hold values
+above that and steps finer than one level. UDeep (Ultra Deep Range) is a draft standard, and a set of tools, for
+figures that carry that record and keep what they can of the rest.
 
+- **Record.** The mapping from data to light is written into the file, with the units and a digest of the data, so
+  that the figure can be inverted, reproduced and checked. This works on every screen.
 - **Range.** An ordinary figure stops at white. Here, values above a declared, meaningful *knee* appear brighter
   than white on an HDR display. The SDR version remains exactly the figure one would have made anyway; a gain map
   (ISO 21496-1 / Ultra HDR layout) carries the remainder, of which each display applies only as much as its own
@@ -19,8 +21,6 @@ the file how the data became brightness.
   in the data one stored level is, set against the data's own uncertainty. A file that holds the data to within
   its noise is a *data record*; one that does not is a *rendering*, and says so. It must be noted that an 8-bit
   gain-map JPEG is always a rendering: 12-bit PQ and 16-bit PNG hold more.
-- **Record.** No figure file says how it was made. The mapping from data to light is therefore written into the
-  file, so that the figure could be inverted, reproduced and checked.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="https://ultradeeprange.github.io/udeep/assets/intro_range_dark_sdr.png"><img src="https://ultradeeprange.github.io/udeep/assets/intro_range_sdr.png" alt="Two panels of a synthetic CT phantom. Left, the ordinary figure: the bone ring is flat white. Right, a simulation of an HDR display, all four times dimmer: the bone ring shows its texture." width="720"></picture>
 
@@ -141,7 +141,7 @@ Two modes use the same tone curve:
 | `docs/view/` | a live view in the browser (WebGPU): data drawn through the reference shader, above white on an HDR screen |
 | `julia/UDeepCore/` | a Julia binding to the core, with a Makie extension that saves HDR figures (CairoMakie) |
 | `src/udeep/shaders/mapping.wgsl` | the mapping as a WebGPU shader; `udeep.gpu` runs it (needs `pip install wgpu`) |
-| `src/udeep/golden.json` | the contract: 98 reference cases of 15 kinds, each with its stated tolerance, the 16-bit PQ PNG's levels among them. Python reproduces all of them; the JavaScript port the 55 it implements; the Rust core all 98; the core built as WebAssembly, called through its C interface, all 98 as well |
+| `src/udeep/golden.json` | the contract: 111 reference cases of 17 kinds, each with its stated tolerance, the 16-bit PQ PNG's levels among them. Python reproduces all of them; the JavaScript port the 68 it implements; the Rust core all 111; the core built as WebAssembly, called through its C interface, all 111 as well |
 | `tests/` | pytest suite (`pip install -e ".[test]" && pytest`) |
 | `examples/` | four worked examples on synthetic data, with their figures (`examples/README.md`) |
 | `profile/` | the UDeep Figure Profile |

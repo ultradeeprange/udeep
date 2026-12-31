@@ -282,7 +282,7 @@ fn the_golden_file_holds_the_cases_this_test_was_written_for() {
     }
     let want = [
         ("caption", 1),
-        ("cmap", 2),
+        ("cmap", 4),
         ("digest_data", 1),
         ("digest_data_sha3", 1),
         ("digest_pixels", 2),
@@ -295,7 +295,7 @@ fn the_golden_file_holds_the_cases_this_test_was_written_for() {
         ("pq_encode", 1),
         ("scale", 3),
         ("srgb_oetf", 1),
-        ("table", 24),
+        ("table", 32),
         ("tone", 11),
         ("xmp", 2),
     ];

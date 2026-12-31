@@ -33,6 +33,7 @@ CHECK_DESCRIPTIONS = {
     "check/pattern/index.html": "One HDR test pattern in gain-map JPEG, HDR PNG, AVIF and HDR video, with an SDR control.",
     "check/svg/index.html": "Does HDR survive inside SVG? Inline, linked and standalone SVG, and vector colours above white.",
     "check/video/index.html": "Does 12-bit HDR video play? HEVC and AV1 at 10 and 12 bits.",
+    "check/gamut/index.html": "Shapes that can be seen only where a screen and browser show Display P3 colour, with controls.",
     "check/precision/index.html": "A blind banding test: HDR grey ramps rounded to 8 to 16 bits, in shuffled order.",
 }
 START, END = "<!-- chrome:head -->", "<!-- /chrome:head -->"

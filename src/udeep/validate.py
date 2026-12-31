@@ -35,7 +35,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, JpegImagePlugin
 
-from udeep.color import REF_WHITE_NITS
+from udeep.color import REF_WHITE_NITS, srgb_to_p3
 from udeep.export import read_png_pq, srgb_oetf
 from udeep.gainmap import read_gainmap_jpeg, read_iso_metadata
 from udeep.metadata import (
@@ -66,6 +66,7 @@ LEAK_LEVEL, LEAK_FRACTION = 1.10, 1e-4      # pixels that must stay at or below 
 NEEDS_FIGURE = (("3", "sdr base"), ("4", "hdr rendering"), ("5", "held pixels"))
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PNG_HEADROOM_TOLERANCE = 1.001   # a 16-bit PQ PNG is lossless: only its own rounding may pass the headroom
+PNG_GAMUT_TOLERANCE = 1e-3       # and the edge of its gamut, as a share of the headroom
 
 
 @dataclass(frozen=True)
@@ -93,7 +94,7 @@ class Level:
 # could be made is unverified, and says what it would need.
 LEVELS = (
     ("Declared", ("metadata",), "the file says how its data became light"),
-    ("Consistent", ("metadata", "mapping", "headroom", "precision"),
+    ("Consistent", ("metadata", "mapping", "headroom", "gamut", "precision"),
      "the declaration is complete and invertible, nothing exceeds the headroom, and the stated precision is right"),
     ("Reproduced", ("data link", "data read back", "sdr link", "sdr base", "hdr rendering", "held pixels"),
      "the file is what its data and its figure make"),
@@ -211,9 +212,14 @@ def _colour_map(d: Declaration) -> tuple[str, str]:
         return "known", ""
     if d.colour_map_table is not None:
         try:
-            cm.Table.from_text(d.colour_map, d.reference_headroom, d.colour_map_table)
+            carried = cm.Table.from_text(d.colour_map, d.reference_headroom, d.colour_map_table)
         except (ValueError, TypeError) as err:              # not a count, not base64, or not two segments of nodes x 3
             return "fail", f"udeep:ColourMapTable cannot be read: {_why(err)}"
+        gamut = d.colour_gamut or cm.SRGB
+        out = cm.outside(carried, gamut)
+        if out > cm.GAMUT_SLACK:
+            return "fail", (f"the table holds colours outside {gamut}, the gamut the file states, by up to {out:.2g} of "
+                            "the headroom (profile 6.9)")
         return "known", ""
     if cm.parse(d.colour_map) is None:
         return "unknown", f"{where} is not registered here and the file carries no table"
@@ -274,6 +280,9 @@ def _metadata(report: Report, path, raw: bytes) -> tuple[Declaration, float] | N
         problems.append(f"the gain map is authored for {file_headroom:.4g} x white but the declaration says "
                         f"{d.reference_headroom:.4g} x (profile 9.1)")
     colours, why = _colour_map(d)
+    if d.colour_gamut is not None:
+        problems.append(f"it states the gamut {d.colour_gamut}, which a gain-map JPEG on an sRGB base does not hold "
+                        "(profile 6.9)")
     if colours == "fail" and d.colour_map is not None:             # an absent map is already among the missing
         problems.append(why)
     if problems:
@@ -408,7 +417,8 @@ def _png_sdr_link(report: Report, d: Declaration, sdr, digest: str | None) -> No
             # the same data by SHA-256, and by SHA3-256 where both files declare it
             sha3_differs = None not in (other.data_digest_sha3, d.data_digest_sha3) and \
                 other.data_digest_sha3 != d.data_digest_sha3
-            if other.data_digest != d.data_digest or sha3_differs or other.mapping != d.mapping:
+            if other.data_digest != d.data_digest or sha3_differs or \
+                    other.mapping not in (d.mapping, d.mapping.sdr):       # the JPEG of a P3 figure has the sRGB map
                 return report.add("7", "sdr link", "fail", "the gain-map JPEG supplied declares another figure: its "
                                                            "data or its mapping is not this file's (profile 9.1.2)")
             given, how = _declared(other, "sdr_digest"), ("; the gain-map JPEG of the same figure, compared by the "
@@ -490,7 +500,23 @@ def _png_light(report: Report, path, d: Declaration):
     report.add("4", "headroom", "pass" if peak <= d.reference_headroom * PNG_HEADROOM_TOLERANCE else "fail",
                f"brightest value {peak:.4f} x white, against a headroom of {d.reference_headroom:.4g}; white is read "
                f"at {REF_WHITE_NITS:g} cd/m2, where the profile places it in a PQ file (9.1.1)")
+    _png_gamut(report, d, light)
     return light
+
+
+def _png_gamut(report: Report, d: Declaration, light) -> None:
+    """4, for a PNG: its colours lie in the gamut it states (profile 6.9). Reported where the file states one, and
+    where it states none and has colours outside sRGB."""
+    gamut = d.colour_gamut or cm.SRGB
+    own = srgb_to_p3(light) if gamut == cm.DISPLAY_P3 else light
+    out = float(-own.min()) / d.reference_headroom
+    if out > PNG_GAMUT_TOLERANCE:
+        report.add("4", "gamut", "fail", f"a colour lies outside {gamut}, the gamut the file states, by {out:.2g} of the "
+                                         "headroom (profile 6.9)")
+    elif gamut != cm.SRGB:
+        used = float(np.mean(light.min(axis=-1) < -PNG_GAMUT_TOLERANCE * d.reference_headroom))
+        report.add("4", "gamut", "pass", f"every colour lies in {gamut}, as stated; {100.0 * used:.1f} % of the pixels are "
+                                         "outside sRGB")
 
 
 def _png_precision(report: Report, d: Declaration) -> None:

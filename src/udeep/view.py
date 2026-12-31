@@ -27,6 +27,7 @@ image in three steps: derive any mask the preset calls for, map every pixel, hol
 """
 from __future__ import annotations
 
+import importlib
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -63,7 +64,8 @@ class HdrView:
 
 
 def hdr_view(data, mode: str, knee: float | None, stretch: dict, headroom: float = 2.0,
-             cmap: str = "fire", mask=None, proportional: bool = False, float32: bool = False) -> HdrView:
+             cmap: str = "fire", mask=None, proportional: bool = False, float32: bool = False,
+             gamut: str = "srgb") -> HdrView:
     """The fair SDR plot and the HDR plot of `data`, under one of the two presets.
 
     `mode` is "highlight" or "extend". `knee` is the data value shown at SDR white, in data units; None takes a
@@ -76,6 +78,9 @@ def hdr_view(data, mode: str, knee: float | None, stretch: dict, headroom: float
     `mask` is true at the pixels that must never be lifted (saturated, clipped, invalid): they are held at their
     SDR light. `float32=True` keeps the renderings in half the memory.
 
+    `gamut="p3"` draws the HDR rendering with the Display P3 version of the map ("fire" becomes "fire-p3"), whose
+    colours outside sRGB have a negative component. The light is the same, and the SDR rendering keeps the sRGB map.
+
     ValueError for a mode that is not one of the two, and for a mapping that Mapping refuses."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
@@ -85,7 +90,8 @@ def hdr_view(data, mode: str, knee: float | None, stretch: dict, headroom: float
         pct = FALLBACK_PERCENTILE[mode]
         knee = float(np.percentile(d[np.isfinite(d)], pct))
         warnings.append(f"knee from the {pct}th percentile ({knee:.4g}): exploratory, not a meaningful threshold")
-    m = Mapping.from_stretch(stretch, knee, headroom, cmap, proportional)
+    m = Mapping.from_stretch(stretch, knee, headroom, importlib.import_module("udeep.cmap").widened(cmap, gamut),
+                             proportional)
     fast = core.enabled()
     if fast:
         y_sdr, y = core.light(m, d, sdr=True), core.light(m, d)
@@ -110,10 +116,10 @@ def hdr_view(data, mode: str, knee: float | None, stretch: dict, headroom: float
     bar = {"t": ts.tolist(), "value": m.value_at(ts).tolist(), "y": m.light_at(ts).tolist(),
            "sdr_white_value": float(knee)}
     # One table defines every colour in the figure: the SDR renderings use it too (below white a map does not
-    # depend on the headroom).
+    # depend on the headroom). Only a Display P3 map has another for them: the sRGB map it is made from.
     kept = np.float32 if float32 else np.float64
-    colours = (lambda light: core.colours(m, light, kept)) if fast else (lambda light: m.colours(light, kept))
-    return HdrView(sdr=colours(y_sdr), hdr=colours(y), y=y, knee_value=float(knee),
+    colours = (lambda by, light: core.colours(by, light, kept)) if fast else (lambda by, light: by.colours(light, kept))
+    return HdrView(sdr=colours(m.sdr, y_sdr), hdr=colours(m, y), y=y, knee_value=float(knee),
                    knee_t=m.knee_position, above_white=lifted, masked=int(valid_mask.sum()), warnings=warnings,
                    colourbar=bar, mapping=m, derived_mask=masks.ISOLATED if mode == "highlight" else None,
                    derived_masked=int(derived.sum()))

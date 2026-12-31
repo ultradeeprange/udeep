@@ -21,6 +21,7 @@ section 10, open issue 1).
 from __future__ import annotations
 
 import hashlib
+import importlib
 import math
 import re
 import xml.etree.ElementTree as ET
@@ -37,6 +38,7 @@ from udeep.mapping import ABOVE_KNEE, Mapping
 
 VERSION = "0.3"
 NAMESPACE = f"https://ultradeeprange.github.io/udeep/ns/{VERSION}/"
+cm = importlib.import_module("udeep.cmap")           # the package also exports a function called cmap
 NOISE_MODELS = ("constant", "poisson", "relative", "tolerance", "unknown")
 KNEE_RULES = ("physical", "statistical", "preset", "percentile")
 RECORDS = ("data-record", "rendering")
@@ -47,7 +49,8 @@ CAPTION_FIGURES = 6                                  # enough for a range top su
 # Properties a file may leave out (profile 8.1). NoiseParameter, DerivedMask and ColourMapTable are required only in
 # cases that the declaration's own values decide, and are checked there.
 OPTIONAL = ("noise_parameter", "derived_mask", "preset", "colour_map_table", "rounding_to_noise", "data_digest",
-            "data_source", "data_unit_code", "sdr_digest", "data_digest_sha3", "sdr_digest_sha3")
+            "data_source", "data_unit_code", "sdr_digest", "data_digest_sha3", "sdr_digest_sha3",
+            "colour_gamut")
 # The hash functions a digest is taken with (profile 8.6), by the name its text begins with: two of unrelated design,
 # so that the link from a file to its data does not rest on one.
 HASHES = {"sha256": hashlib.sha256, "sha3-256": hashlib.sha3_256}
@@ -97,6 +100,7 @@ class Declaration:
     sdr_digest: str | None = None        # digest_pixels of the fair SDR figure, before any lossy coding
     data_digest_sha3: str | None = None  # the same two with SHA3-256 (profile 8.6): the link to the data does not
     sdr_digest_sha3: str | None = None   # rest on one hash function
+    colour_gamut: str | None = None      # "display-p3" where the map's colours go outside sRGB; None is sRGB (BT.709)
     version: str = VERSION
     image_state: str = "data-referred"
 
@@ -108,6 +112,7 @@ class Declaration:
         if (self.noise_model == "unknown") != (self.noise_parameter is None):
             raise ValueError("noise_parameter is needed for every noise model except 'unknown', and only then")
         self._check_fixed_and_counted()
+        self._check_gamut()
         _ = self.mapping                                  # the mapping's own checks: stretch, range, knee
         if self.knee_rule.split(";")[0].strip() not in KNEE_RULES:
             raise ValueError(f"knee_rule must start with one of {KNEE_RULES}, then '; ' and a description")
@@ -140,6 +145,18 @@ class Declaration:
         for name in ("data_digest", "sdr_digest"):
             if getattr(self, f"{name}_sha3") is not None and getattr(self, name) is None:
                 raise ValueError(f"{name}_sha3 is declared only with {name} (profile 8.5)")
+
+    def _check_gamut(self):
+        """Profile 6.9: a file says when its colours go outside sRGB, and a registered map's gamut is known."""
+        if self.colour_gamut not in (None, cm.DISPLAY_P3):
+            raise ValueError(f"colour_gamut must be {cm.DISPLAY_P3!r}, or left out for sRGB, got {self.colour_gamut!r}")
+        known = cm.parse(self.colour_map or "")
+        if known is None and self.colour_map != "grey":
+            return
+        needed = cm.DISPLAY_P3 if known is not None and cm.gamut_of(known[0]) == cm.DISPLAY_P3 else None
+        if self.colour_gamut != needed:
+            raise ValueError(f"colour map {self.colour_map!r} needs colour_gamut {needed!r}, got {self.colour_gamut!r} "
+                             "(profile 6.9)")
 
     @property
     def mapping(self) -> Mapping:
@@ -504,6 +521,9 @@ def caption(d: Declaration) -> str:
              f"White is at {_number(d.knee)}{unit}" + (f" ({why})" if why else f" (a {rule} threshold)") + ".",
              (f"In the HDR version, values above it are brighter, up to {_number(d.reference_headroom)} × white at the "
              "top of the range; in the ordinary version they are white.")]
+    if d.colour_gamut == cm.DISPLAY_P3:
+        parts.append("The HDR version's colours use the Display P3 gamut, and the ordinary version's sRGB; the order of "
+                     "the values is carried by lightness in both.")
     if rule == "percentile":
         parts.append("The white level was set from a percentile of this image, so the figure is exploratory.")
     if d.masked:

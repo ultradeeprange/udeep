@@ -127,6 +127,46 @@
    "file": "ice-3-h16.f32",
    "headroom": 16.0,
    "sha256": "sha256:db2323ad5e1f1c9f5533eef2ed49ad90bfb8fb59ea4d4bc416f81af15d3f2479"
+  },
+  "fire-p3/1@2": {
+   "file": "fire-p3-1-h2.f32",
+   "headroom": 2.0,
+   "sha256": "sha256:1441872b1ad38e820aa6f2e3105f0dceb739ad9c99d36a8d5d9c7a7b1ba6b65f"
+  },
+  "fire-p3/1@4": {
+   "file": "fire-p3-1-h4.f32",
+   "headroom": 4.0,
+   "sha256": "sha256:58ff9b5944e9213b7d68edc9596912ddc800b5a41f4bde5c7472c6b8731fe178"
+  },
+  "fire-p3/1@8": {
+   "file": "fire-p3-1-h8.f32",
+   "headroom": 8.0,
+   "sha256": "sha256:0f3bf0b75ddc28018e2fd8dfe6558be19946fc317253a4e5147309a8862d55f9"
+  },
+  "fire-p3/1@16": {
+   "file": "fire-p3-1-h16.f32",
+   "headroom": 16.0,
+   "sha256": "sha256:3df448befaf4d200391b811317ca2445f427dcf3f19d6c0bf676c22bcb564b31"
+  },
+  "ice-p3/1@2": {
+   "file": "ice-p3-1-h2.f32",
+   "headroom": 2.0,
+   "sha256": "sha256:4bb3b46b162d9feee6d8466ec4b56987ae2a96ef750262e09aac8cb8cdc719ca"
+  },
+  "ice-p3/1@4": {
+   "file": "ice-p3-1-h4.f32",
+   "headroom": 4.0,
+   "sha256": "sha256:2b45ce26e9c4729c7a785b400e5a1967ae1d67701c6a8c2edc50a76dfe3cccfa"
+  },
+  "ice-p3/1@8": {
+   "file": "ice-p3-1-h8.f32",
+   "headroom": 8.0,
+   "sha256": "sha256:cda68172e64b6f0b6d029a9b4d79cd3da2eb18051de05a0b0dca09b1acf63af0"
+  },
+  "ice-p3/1@16": {
+   "file": "ice-p3-1-h16.f32",
+   "headroom": 16.0,
+   "sha256": "sha256:f1608af2966f08f9e903508a157a22fb1e319d037f2f41cc52c5c2ff03a037a6"
   }
  }
 }

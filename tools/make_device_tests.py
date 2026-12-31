@@ -6,10 +6,11 @@ Every stimulus is synthetic and verified by decoding before it is written into a
               container: gain-map JPEG, 16-bit PNG PQ (cICP), AVIF PQ/HLG, HEVC and AV1 video
   svg/        the pattern inside SVG: inline, linked, standalone file (gain map vs AVIF PQ); vector fills
   video/      10- and 12-bit HEVC / AV1 playback
+  gamut/      shapes in Display P3 colours on the nearest sRGB ones: seen only where P3 is shown
   precision/  blind banding test: PQ ramps in 16-bit PNG rounded to 8..16 bits, shuffled, three ranges
 
 Needs:  pip install imagecodecs imageio-ffmpeg   (AVIF encoder, and an ffmpeg with libx265/libaom)
-Run:    python tools/make_device_tests.py
+Run:    python tools/make_device_tests.py            (python tools/make_device_tests.py gamut: that page and the index)
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ import html
 import json
 import struct
 import subprocess
+import sys
 import zlib
 from pathlib import Path
 
@@ -26,7 +28,8 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from udeep.export import CICP_BT2020_PQ_FULL, _chunk, pq_encode, srgb_oetf
+from udeep.color import _SRGB_TO_P3, srgb_to_bt2020
+from udeep.export import CICP_BT2020_PQ_FULL, _chunk, pq_decode, pq_encode, srgb_oetf
 from udeep.gainmap import write_gainmap_jpeg
 from udeep.jnd import pq_step_in_jnd
 
@@ -276,10 +279,66 @@ def build_precision(seed: int = 927) -> list[str]:
     return ["precision"]
 
 
+GAMUT_LEVEL = 0.25                                # of white: low enough that a browser fitting HDR to SDR leaves it straight
+GAMUT_CSS = """
+  .g { width: 300px; height: 300px; padding: 75px; } .g span { display: block; width: 150px; height: 150px; }
+  .g { background: rgb(255 0 0); } .g span { background: color(display-p3 1 0 0); }
+"""
+
+
+def shapes(n: int = 300) -> list[np.ndarray]:
+    """A ring, a bar and a cross, as masks n pixels square."""
+    y, x = (np.mgrid[:n, :n] + 0.5) / n - 0.5
+    r = np.hypot(x, y)
+    return [(r > 0.15) & (r < 0.27), (abs(y) < 0.07) & (abs(x) < 0.3),
+            ((abs(x) < 0.06) | (abs(y) < 0.06)) & (np.maximum(abs(x), abs(y)) < 0.28)]
+
+
+def build_gamut() -> list[str]:
+    """Each shape is a Display P3 colour (red, green, cyan) and the square round it is the same colour with its negative
+    BT.709 components set to zero. They have the same largest component, so a browser that dims an HDR picture dims both
+    alike, and on an sRGB screen they are one colour. (With the plain primaries, P3's red is also the brighter in sRGB
+    numbers, and Chromium showed the shapes on an sRGB screen: found 2026-12-28.)"""
+    out = CHECK / "gamut"; out.mkdir(parents=True, exist_ok=True)
+    wide = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 1.0]]) @ np.linalg.inv(_SRGB_TO_P3).T    # BT.709 numbers
+    wide = GAMUT_LEVEL * wide / wide.max(axis=1, keepdims=True)
+    srgb = np.maximum(wide, 0.0)
+    assert (wide.min(axis=1) < -0.03 * GAMUT_LEVEL).all()                  # each shape is outside sRGB
+    def strip(inside):
+        return np.concatenate([np.where(s[..., None], inside[i], srgb[i]) for i, s in enumerate(shapes())], axis=1)
+    light = strip(wide)
+    codes = pq_encode(np.maximum(srgb_to_bt2020(light), 0.0) * WHITE)
+    png16_pq(codes, out / "p3.png")
+    back = pq_decode(png16_read(out / "p3.png") / 65535.0) / WHITE         # A.5: decoded, it holds what was meant
+    assert np.abs(back - np.maximum(srgb_to_bt2020(light), 0.0)).max() < 2e-4
+    png16_pq(pq_encode(np.maximum(srgb_to_bt2020(np.clip(light, 0.0, 1.0)), 0.0) * WHITE), out / "srgb.png")
+    assert len(np.unique(png16_read(out / "srgb.png")[:, :300].reshape(-1, 3), axis=0)) == 1       # no shape in the control
+    png16_pq(pq_encode(np.maximum(srgb_to_bt2020(strip(0.5 * srgb)), 0.0) * WHITE), out / "visible.png")
+    row = lambda i, t, f: (f'<div class="row"><p><span class="id">{i}</span> {t}</p><img src="{f}" width="900" height="300" '
+                           f'alt="three coloured squares, {i}"></div>')
+    body = ("<h1>Does this screen show Display P3 colour?</h1><p>P3 is a wider range of colours than ordinary web colour "
+            "(sRGB). Each strip is a red, a green and a cyan square. For each square, note whether you see <b>a shape</b> "
+            "inside it, and which.</p>"
+            + row("G0", "Control: must be three plain squares", "srgb.png")
+            + row("G1", "Control: must show a shape in every square", "visible.png")
+            + row("G2", "16-bit PNG with P3 shapes", "p3.png")
+            + '<div class="row"><p><span class="id">G3</span> The browser\'s own P3 red, as page colour and not a picture</p>'
+              '<div class="g"><span></span></div></div>'
+            + "<p>Shapes in G2, however faint, mean that this browser and screen show P3 from a UDeep PNG. A shape in G3 and "
+              "none in G2 means that the screen can and the picture's path does not. None in either means that the screen "
+              "or the browser shows sRGB only. If a control fails, the result doesn't count.</p>"
+              "<p class=\"muted\">The shapes are faint by nature: they differ from their squares in how saturated the colour "
+              "is. Seeing them says nothing about whether the wider colour makes a figure easier to read, which has not "
+              "been tested.</p>")
+    page(out / "index.html", "Colour check", body, css=GAMUT_CSS)
+    return ["gamut"]
+
+
 def build_index(names: list[str]) -> None:
     items = {"pattern": ("Which HDR formats does this screen show?", "One referenced pattern in gain-map JPEG, HDR PNG, AVIF and HDR video."),
              "svg": ("Does HDR survive inside SVG?", "Inline, linked and standalone SVG; vector colours above white."),
              "video": ("Does 12-bit HDR video play?", "HEVC and AV1 at 10 and 12 bits."),
+             "gamut": ("Does this screen show Display P3 colour?", "Shapes that can be seen only where the wider colour is shown."),
              "precision": ("Which strips have bands?", "A blind banding test: PQ ramps rounded to 8 to 16 bits.")}
     lis = "".join(f'<div class="row"><p><a href="{n}/index.html"><b>{items[n][0]}</b></a></p><p class="muted">{items[n][1]}</p></div>'
                   for n in names)
@@ -297,7 +356,12 @@ def build_index(names: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    names = build_pattern() + build_svg() + build_video() + build_precision()
+    ALL = ["pattern", "svg", "video", "gamut", "precision"]
+    if sys.argv[1:] == ["gamut"]:
+        build_gamut(); names = ALL
+    else:
+        names = build_pattern() + build_svg() + build_video() + build_gamut() + build_precision()
+        assert names == ALL
     build_index(names)
     total = sum(f.stat().st_size for f in CHECK.rglob("*") if f.is_file())
     print("docs/check:", len(list(CHECK.rglob("*.html"))), "pages,", total // 1024, "KiB")

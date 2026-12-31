@@ -17,6 +17,11 @@ _XYZ_TO_SRGB = np.linalg.inv(_SRGB_TO_XYZ)
 _SRGB_TO_BT2020 = np.array([[0.6274039, 0.3292830, 0.0433131],
                             [0.0690973, 0.9195404, 0.0113623],
                             [0.0163914, 0.0880133, 0.8955953]])
+# linear BT.709/sRGB primaries -> linear Display P3 primaries (SMPTE EG 432-1 primaries, D65 white). From the two
+# spaces' chromaticities; each row sums to 1, since both have the same white.
+_SRGB_TO_P3 = np.array([[0.822461969, 0.177538031, 0.0],
+                        [0.0331941989, 0.9668058011, 0.0],
+                        [0.0170826307, 0.0723974407, 0.9105199286]])
 
 _B, _G = 1.15, 0.66
 _C1, _C2, _C3 = 3424 / 4096, 2413 / 128, 2392 / 128
@@ -45,6 +50,12 @@ def xyz_to_srgb(xyz) -> np.ndarray:
     """CIE XYZ -> linear sRGB (BT.709 primaries, D65 white): the inverse of srgb_to_xyz. Nothing is clipped, so a
     colour outside the gamut comes back with a component below zero."""
     return _mm(_XYZ_TO_SRGB, xyz)
+
+
+def srgb_to_p3(rgb) -> np.ndarray:
+    """Linear sRGB (BT.709 primaries) -> linear light in Display P3 primaries. A P3 colour outside sRGB has a
+    negative component on the way in and none on the way out."""
+    return _mm(_SRGB_TO_P3, rgb)
 
 
 def srgb_to_bt2020(rgb) -> np.ndarray:

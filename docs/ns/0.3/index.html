@@ -258,9 +258,14 @@
 <td>Text</td>
 <td>required unless the map is <code>grey</code> or a registered map at a registered headroom: the table itself, as the node count, <code>;</code>, then base64 of the two segments' numbers (little-endian float32, row by row). <em>Added 2026-10-08.</em></td>
 </tr>
+<tr>
+<td><code>udeep:ColourGamut</code></td>
+<td>Text</td>
+<td>required where the colour map holds colours outside sRGB, and absent otherwise: <code>display-p3</code> (§6.9). <em>Added 2026-12-28.</em></td>
+</tr>
 </tbody>
 </table></div>
-<p><code>NoiseParameter</code>, <code>DerivedMask</code>, <code>ColourMapTable</code> and <code>SdrDigest</code> are required in the cases their rows state.
+<p><code>NoiseParameter</code>, <code>DerivedMask</code>, <code>ColourMapTable</code>, <code>SdrDigest</code> and <code>ColourGamut</code> are required in the cases their rows state.
 <code>Preset</code>, <code>RoundingToNoise</code>, <code>DataDigest</code>, <code>DataDigestSha3</code>, <code>SdrDigestSha3</code>, <code>DataSource</code> and <code>DataUnitCode</code>
 are optional. Every other property
 MUST be present, including one whose value is zero or the usual one (<code>Masked</code>, <code>DerivedMasked</code>, <code>StretchOffset</code>,

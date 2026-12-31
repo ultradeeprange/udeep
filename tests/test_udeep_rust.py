@@ -855,7 +855,7 @@ def test_the_stages_and_the_bytes_through_the_c_interface_reproduce_the_golden_v
         a = c["args"]
         computed[name] = (lib.udeep_iso21496_block(a["gain_map_min"], a["gain_map_max"], a["hdr_capacity_max"], block),
                           block.raw.hex())
-    assert len(computed) == 3 + 11 + 1 + 24 + 1
+    assert len(computed) == 3 + 11 + 1 + 32 + 1
     cases = json.loads(golden.PATH.read_text(encoding="utf-8"))["cases"]
     for name, (status, got) in computed.items():
         assert status == 0, name

@@ -211,7 +211,7 @@ def make() -> dict:
         cases[f"shoulder_{knee}_{head}_exit_{slope}"] = {
             "kind": "tone", "args": {"t": _plain(ts), "knee": knee, "headroom": head, "exit_slope": slope},
             "out": _plain(tone(ts, knee, head, exit_slope=slope)), "tol": TIGHT}
-    for name in ("fire", "ice"):
+    for name in ("fire", "ice", "fire-p3", "ice-p3"):         # a P3 map has negative components, which a lookup keeps
         cases[f"cmap_{name}_4"] = {"kind": "cmap", "args": {"y": _plain(y), "name": name, "headroom": 4.0,
                                                             "table": cm._file(name, 4.0)},
                                    "out": _plain(cm.cmap(y, name, 4.0)), "tol": TABLE}
